@@ -145,6 +145,7 @@ textarea{min-height:70px;resize:vertical}
 .lb{position:fixed;inset:0;z-index:60;background:rgba(0,20,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px}
 .lb img{max-width:100%;max-height:80vh;border-radius:10px;background:#fff}.lb div{color:#fff;font-size:14px}
 .lb button{font:inherit;font-weight:700;background:#fff;color:var(--navy);border:0;border-radius:999px;padding:10px 22px}
+.lbb{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.lb .del{background:var(--warn);color:#fff}
 details.panel>summary{font-family:var(--fd);font-weight:700;font-size:17px;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
 details.panel>summary::after{content:"▾";color:var(--navy)}details[open].panel>summary::after{content:"▴"}
 .bigact{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -340,9 +341,13 @@ const SV={cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
  note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>',
  bad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>'};
 function lightbox(ph){
+  const t=D&&D.task,canDel=t&&(B.me.role==='mgr'||(ph.by===B.me.name&&t.status!=='הושלמה'));
   const el=document.createElement('div');el.className='lb';
-  el.innerHTML=`<img alt="תמונה" src="${esc(ph.thumb)}"><div>${esc(ph.by)} · ${esc(ph.at)} · טוען בגודל מלא…</div><button>סגירה</button>`;
-  document.body.appendChild(el);const close=()=>el.remove();el.querySelector('button').onclick=close;el.onclick=e=>{if(e.target===el)close()};
+  el.innerHTML=`<img alt="תמונה" src="${esc(ph.thumb)}"><div>${esc(ph.by)} · ${esc(ph.at)} · טוען בגודל מלא…</div><span class="lbb">${canDel?'<button class="del">מחיקת התמונה</button>':''}<button class="cls">סגירה</button></span>`;
+  document.body.appendChild(el);const close=()=>el.remove();el.querySelector('.cls').onclick=close;el.onclick=e=>{if(e.target===el)close()};
+  const del=el.querySelector('.del');
+  if(del)del.onclick=async()=>{if(!del.dataset.sure){del.dataset.sure='1';del.textContent='לחץ שוב לאישור המחיקה';return}
+    close();try{D=await act('deletePhoto',ph.id);B=await call('getBoot');render();toast('התמונה נמחקה')}catch(e){}};
   call('getPhoto',ph.id).then(u=>{if(u){el.querySelector('img').src=u;el.querySelector('div').textContent=ph.by+' · '+ph.at}}).catch(()=>{el.querySelector('div').textContent=ph.by+' · '+ph.at});
 }
 function task(){
