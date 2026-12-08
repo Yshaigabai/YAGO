@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>יאגו שטח</title>
+<meta name="theme-color" content="#006600">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="יאגו שטח">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700&family=Assistant:wght@400;600;700&display=swap">
+<style>
+:root{
+  --bg:#ffffff; --surface:#fff; --ink:#14261a; --muted:#5b6d5e; --line:#dfe8da; --field:#f7faf4;
+  --navy:#006600; --navy-ink:#fff; --hivis:#e8e200; --hivis-ink:#203000; --soft:#f3f9ee; --yel:#fffbd1;
+  --ok:#1b8a3c; --ok-bg:#e4f4e8; --run:#0c6fb0; --run-bg:#e3f0fa; --warn:#c2410c; --warn-bg:#fff0e6; --idle:#6b7780; --idle-bg:#eef1ef;
+  --fd:"Rubik","Arial Hebrew",Arial,sans-serif; --fb:"Assistant","Arial Hebrew",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--fb);font-size:16px;line-height:1.45}
+.g{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.shell{max-width:760px;margin:0 auto}
+.top{position:sticky;top:0;z-index:20;background:#fff;color:var(--navy);padding-top:env(safe-area-inset-top);box-shadow:0 2px 10px rgba(0,60,0,.08)}
+.top .in{display:flex;align-items:center;gap:10px;padding-block:10px}
+.logo{height:40px;display:grid;place-items:center}
+.logo img{height:38px;display:block}
+.top{border-bottom:4px solid var(--hivis)}
+.brand{font-family:var(--fd);font-weight:700;font-size:17px;line-height:1.1}
+.brand{color:var(--navy)}.brand small{display:block;font-family:var(--fb);font-weight:600;font-size:12px;color:var(--muted)}
+.icon-btn{margin-inline-start:auto;font:inherit;font-weight:700;font-size:14px;background:var(--soft);color:var(--navy);border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer}
+main{padding-block:14px 100px;display:flex;flex-direction:column;gap:14px}
+h1{font-family:var(--fd);font-size:22px;margin:0}
+h2{font-family:var(--fd);font-size:17px;margin:0}
+.sub{color:var(--muted);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{background:var(--soft);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:2px;cursor:pointer;text-align:start;font:inherit;color:inherit}
+.stat[aria-pressed="true"]{outline:2px solid var(--navy)}
+.stat b{font-family:var(--fd);font-size:24px;font-variant-numeric:tabular-nums;line-height:1}
+.stat span{font-size:13px;color:var(--muted)}
+.s-warn b{color:var(--warn)}.s-run b{color:var(--run)}.s-ok b{color:var(--ok)}
+@media (max-width:440px){.stats{grid-template-columns:repeat(2,1fr)}}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;flex-wrap:wrap}
+.chip{font:inherit;font-size:14px;white-space:nowrap;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:5px 12px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--navy);color:var(--navy-ink);border-color:var(--navy)}
+.list{display:flex;flex-direction:column;gap:8px;list-style:none;margin:0;padding:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:0 1px 3px rgba(0,60,0,.06);padding:12px 14px;display:grid;grid-template-columns:4px 1fr auto;gap:12px;cursor:pointer;width:100%;text-align:start;font:inherit;color:inherit}
+.stripe{align-self:stretch;border-radius:3px;background:var(--idle)}
+.st-run .stripe{background:var(--run)}.st-done .stripe{background:var(--ok)}.st-issue .stripe{background:var(--warn)}
+.card .t{font-weight:700}
+.card .m{font-size:13px;color:var(--muted);display:flex;gap:4px 10px;flex-wrap:wrap;margin-top:2px}
+.mini{height:5px;background:var(--field);border-radius:3px;margin-top:8px;overflow:hidden;border:1px solid var(--line)}
+.mini i{display:block;height:100%;background:var(--ok)}
+.pill{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;background:var(--idle-bg);color:var(--idle)}
+.p-run{background:var(--run-bg);color:var(--run)}.p-done{background:var(--ok-bg);color:var(--ok)}.p-issue{background:var(--warn-bg);color:var(--warn)}
+.prio{font-size:12px;font-weight:700;color:var(--warn)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 3px rgba(0,60,0,.06)}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px 14px;font-size:14px}
+.kv div{display:flex;flex-direction:column;min-width:0}.kv span{font-size:12px;color:var(--muted)}.kv b{font-weight:600;overflow-wrap:anywhere}
+.back{font:inherit;font-size:15px;font-weight:700;color:var(--navy);background:none;border:0;padding:0;cursor:pointer;align-self:flex-start}
+.chk label{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.chk label:last-child{border-bottom:0}
+.chk input{width:22px;height:22px;flex:none;accent-color:var(--ok);margin-top:1px}
+.chk .done-t{text-decoration:line-through;color:var(--muted)}
+.who{font-size:12px;color:var(--muted);display:block}
+.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.ph{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--field);border:1px solid var(--line);display:block}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph em{position:absolute;inset:auto 0 0;font-style:normal;font-size:11px;font-weight:700;background:rgba(0,0,0,.6);color:#fff;padding:2px 6px}
+.add{border:1.5px dashed var(--muted);border-radius:8px;display:grid;place-items:center;aspect-ratio:1;cursor:pointer;color:var(--muted);font-size:13px;text-align:center;padding:6px}
+.add input{display:none}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:start;padding:6px 4px;border-bottom:1px solid var(--line)}
+th{font-size:12px;color:var(--muted);font-weight:600}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.row>*{flex:1;min-width:100px}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted);min-width:0}
+input[type=text],input[type=tel],input[type=password],input[type=number],input[type=date],select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+textarea{min-height:70px;resize:vertical}
+.btn{font:inherit;font-weight:700;border-radius:12px;padding:12px 18px;min-height:46px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;flex:0 0 auto}
+.btn:disabled{opacity:.5}
+.primary{background:var(--navy);color:var(--navy-ink);border-color:var(--navy)}
+.go{background:var(--hivis);color:var(--hivis-ink);border-color:var(--hivis)}
+.okb{background:var(--ok);color:#fff;border-color:var(--ok)}
+.warnb{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
+.wide{width:100%}
+.pad{width:100%;height:160px;border:1px dashed var(--muted);border-radius:8px;background:#fff;touch-action:none;display:block}
+.sig{max-width:260px;background:#fff;border-radius:6px;border:1px solid var(--line)}
+.log{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px;list-style:none;margin:0;padding:0}
+.log b{color:var(--ink);font-weight:600}
+.alert{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn);border-radius:8px;padding:8px 10px;font-weight:600;font-size:14px}
+.wk{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+.av{width:38px;height:38px;border-radius:50%;background:var(--navy);color:var(--navy-ink);display:grid;place-items:center;font-family:var(--fd);font-weight:700}
+.tabs{position:fixed;inset:auto 0 0;z-index:20;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs .in{display:flex;max-width:760px;margin:0 auto}
+.tabs button{flex:1;font:inherit;font-size:13px;font-weight:600;background:none;border:0;color:var(--muted);padding:9px 4px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabs svg{width:22px;height:22px}
+.tabs button[aria-current="page"]{color:var(--navy);box-shadow:inset 0 3px 0 var(--hivis)}
+.toast{position:fixed;inset:auto 0 calc(78px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:40;pointer-events:none}
+.toast span{background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-weight:600;font-size:14px;max-width:90%}
+.busy{position:fixed;inset:0;background:rgba(0,0,0,.15);z-index:50;display:grid;place-items:center}
+.busy span{background:var(--surface);padding:12px 20px;border-radius:10px;font-weight:700;border:1px solid var(--line)}
+.empty{text-align:center;color:var(--muted);padding:24px 8px}
+[hidden]{display:none!important}
+.linkrow{display:flex;gap:8px;flex-wrap:wrap}
+.lnk{font:inherit;font-size:14px;font-weight:600;color:var(--navy);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:7px 12px;text-decoration:none;cursor:pointer}
+.okbox{background:var(--ok-bg);color:var(--ok);border:1px solid var(--ok);border-radius:8px;padding:10px;font-weight:600}
+.decl{background:var(--field);border:1px solid var(--hivis);border-radius:8px;padding:10px;font-size:15px}
+.sumgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sumgrid div{background:var(--field);border-radius:8px;padding:8px;text-align:center}
+.sumgrid b{display:block;font-family:var(--fd);font-size:20px;color:var(--navy)}
+.it-ok{color:var(--ok)}.it-no{color:var(--warn)}
+.login{max-width:380px;margin:24px auto}.login h1{margin:0}.login input{direction:ltr;text-align:center;font-size:20px;letter-spacing:2px}
+.banner{background:var(--warn);color:#fff;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.banner h2{margin:0;color:#fff;font-size:17px}.banner button{font:inherit;text-align:start;background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:8px 10px;cursor:pointer}
+.banner button b{display:block}
+.prog{height:10px;background:var(--field);border-radius:99px;overflow:hidden;border:1px solid var(--line)}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--navy),#3aa53a)}
+.item{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;background:#fff}
+.item.done{background:var(--soft)}.item.bad{border-color:var(--warn);background:var(--warn-bg)}
+.ih{display:flex;gap:12px;align-items:flex-start}
+.tick{flex:none;position:relative;width:34px;height:34px;cursor:pointer}
+.tick input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.tick span{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;border:2px solid #9bb59b;background:#fff;color:#fff;font-weight:700;font-size:20px}
+.tick input:checked+span{background:var(--navy);border-color:var(--navy)}.tick input:checked+span::after{content:"✓"}
+.tick input:disabled+span{opacity:.55}.tick input:focus-visible+span{outline:3px solid var(--hivis)}
+.itx{flex:1;min-width:0;font-size:16px;padding-top:4px}.itx .num{color:var(--navy);font-weight:700}
+.item.done .itx .tt{color:var(--muted);text-decoration:line-through}
+.iact{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ia{font:inherit;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--navy);cursor:pointer;position:relative}
+.ia svg{width:18px;height:18px}.ia input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.ia.cam{background:var(--yel);border-color:#e7df7a;color:#3d4a00}.ia.bad{color:var(--warn);background:var(--warn-bg);border-color:#f3c7a8}
+.ia[aria-pressed="true"]{outline:2px solid var(--navy)}
+.iform{display:flex;flex-direction:column;gap:8px}.iform textarea{min-height:64px}
+.notes{display:flex;flex-direction:column;gap:6px}
+.note{background:var(--field);border-radius:12px;padding:8px 10px;font-size:15px;border-inline-start:4px solid var(--navy)}
+.note.bad{background:#fff;border-inline-start-color:var(--warn)}.note small{display:block;color:var(--muted);font-size:12px}
+.thumbs{display:flex;gap:8px;overflow-x:auto}
+.thumbs button{flex:none;width:76px;height:76px;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;background:var(--field)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.lb{position:fixed;inset:0;z-index:60;background:rgba(0,20,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px}
+.lb img{max-width:100%;max-height:80vh;border-radius:10px;background:#fff}.lb div{color:#fff;font-size:14px}
+.lb button{font:inherit;font-weight:700;background:#fff;color:var(--navy);border:0;border-radius:999px;padding:10px 22px}
+details.panel>summary{font-family:var(--fd);font-weight:700;font-size:17px;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+details.panel>summary::after{content:"▾";color:var(--navy)}details[open].panel>summary::after{content:"▴"}
+.bigact{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.new{font-size:12px;font-weight:700;background:var(--hivis);color:var(--hivis-ink);border-radius:999px;padding:2px 9px}
+@keyframes flash{0%,100%{box-shadow:0 0 0 0 rgba(194,65,12,.0);border-color:var(--warn)}50%{box-shadow:0 0 0 6px rgba(194,65,12,.25);border-color:var(--warn)}}
+.card.st-issue{animation:flash 1.4s ease-in-out infinite;border-color:var(--warn);background:#fffaf6}
+@media (prefers-reduced-motion:reduce){.card.st-issue{animation:none}}
+:focus-visible{outline:3px solid var(--hivis);outline-offset:2px}
+</style>
+</head>
+<body>
+<div class="top"><div class="in g shell">
+  <div class="logo" id="logo"><img alt="YAGO" src="data:image/png;base64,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"></div>
+  <div class="brand">יאגו שטח<small id="whoami">מתחבר…</small></div>
+  <button class="icon-btn" id="refresh" aria-label="רענון">רענון</button>
+  <button class="icon-btn" id="logout" style="margin-inline-start:6px" hidden>יציאה</button>
+</div></div>
+<main class="g shell" id="app"><div class="empty">טוען…</div></main>
+<nav class="tabs" id="tabs" hidden><div class="in g"></div></nav>
+<div class="toast" id="toast" hidden><span></span></div>
+<div class="busy" id="busy" hidden><span>שומר…</span></div>
+
+<script>
+(function(){
+const ICON={home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
+team:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.6c2.7.2 4.6 2 5.4 5"/></svg>',
+list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>',
+done:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>'};
+const ST={"ממתינה":["","",""],"בביצוע":["p-run","st-run"],"תקועה":["p-issue","st-issue"],"הושלמה":["p-done","st-done"]};
+const TEMPLATE_URL='https://docs.google.com/spreadsheets/d/1kdWh7_v_xKs44M-KyHTRhaphaWSr3Fw4Wd5o3xRZANs/edit',IMPORT_URL='https://drive.google.com/drive/folders/1aKEbDPa6ousRnIRsoS4Xc5ewnBce9_tQ',RECEIPTS_URL='https://drive.google.com/drive/folders/1yIX7HIEw4vCx5H20Swj2B5UfElPCf9ZY';
+const ORDER={"תקועה":0,"בביצוע":1,"ממתינה":2,"הושלמה":3};
+const app=document.getElementById('app');
+let B=null, D=null, view='home', filter='all', wfilter='all', openForm='';
+let SEEN={};try{SEEN=JSON.parse(localStorage.getItem('yago_seen')||'null')}catch(e){}
+function saveSeen(){try{localStorage.setItem('yago_seen',JSON.stringify(SEEN))}catch(e){}}
+const isNew=t=>SEEN&&t.updated&&t.lastBy&&B&&t.lastBy!==B.me.name&&t.updated>(SEEN[t.id]||0);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=d=>d&&d.includes('-')?d.split('-').reverse().join('/'):(d||'');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const uname=e=>{const u=B&&B.users.find(x=>x.email===e);return u?u.name:e};
+
+let TOK='';try{TOK=localStorage.getItem('yago_tok')||''}catch(e){}
+function saveTok(t){TOK=t||'';try{t?localStorage.setItem('yago_tok',t):localStorage.removeItem('yago_tok')}catch(e){}}
+const API_URL='https://script.google.com/macros/s/AKfycbyEpwTg3ih4Y-FxYzwvXe49aelgZXFFyP3x_a4Gh7dbCIabHI4GDZIZUz3fbOFQTUXf/exec';
+async function post(body){
+  let r;
+  try{r=await fetch(API_URL,{method:'POST',credentials:'omit',redirect:'follow',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})}
+  catch(e){throw new Error('אין חיבור לאינטרנט. נסה שוב.')}
+  let j;try{j=await r.json()}catch(e){throw new Error('השרת לא הגיב כראוי. נסה שוב.')}
+  if(!j.ok)throw new Error(j.error||'שגיאה');
+  return j.data;
+}
+function rpc(fn,...args){return fn==='logout'?post({fn:'logout',tok:args[0]}):post({fn,args})}
+function call(fn,...args){
+  return post({fn,args,tok:TOK}).catch(e=>{if(String(e.message||e).includes('NEED_LOGIN')){saveTok('');showLogin('יש להתחבר מחדש');}throw e});
+}
+function showLogin(msg,extra){
+  B=null;view='home';
+  document.getElementById('whoami').textContent='';document.getElementById('tabs').hidden=true;document.getElementById('logout').hidden=true;
+  app.innerHTML=`${extra||''}<form class="panel login" id="lf">
+   <h1>כניסה לאפליקציה</h1>
+   <div class="sub">הקלד את מספר הטלפון ואת הקוד שקיבלת מהמנהל.</div>
+   ${msg?`<div class="sub" style="color:var(--warn)">${esc(msg)}</div>`:''}
+   <label class="f">מספר טלפון<input type="tel" id="l-tel" inputmode="tel" autocomplete="tel" placeholder="050-0000000" required></label>
+   <label class="f">קוד אישי<input type="password" id="l-pin" inputmode="numeric" autocomplete="current-password" maxlength="8" placeholder="••••" required></label>
+   <button class="btn primary wide" type="submit">כניסה</button>
+   <a class="lnk" style="text-align:center" href="https://script.google.com/macros/s/AKfycbxJaYKpiErZ_0C4-2ZhbHpOLD58uFwa2l8bV1z4pKXeIoY1Gh4lhCJCbRjhqXgmF-I_/exec" target="_blank" rel="noopener">מנהל עם חשבון Gmail? כניסה דרך Google</a>
+  </form>`;
+  document.getElementById('lf').onsubmit=async ev=>{ev.preventDefault();
+    const b=document.getElementById('busy');b.hidden=false;
+    try{saveTok(await rpc('login',document.getElementById('l-tel').value,document.getElementById('l-pin').value));boot()}
+    catch(e){toast(String(e.message||e).replace(/^Error: ?/,''))}finally{b.hidden=true}};
+}
+document.getElementById('logout').onclick=async()=>{const t=TOK;saveTok('');try{await rpc('logout',t)}catch(e){}showLogin()};
+function toast(m){const t=document.getElementById('toast');t.querySelector('span').textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,2600)}
+async function act(fn,...args){
+  const b=document.getElementById('busy');b.hidden=false;
+  try{return await call(fn,...args)}catch(e){if(!String(e.message||e).includes('NEED_LOGIN'))toast(String(e.message||e).replace(/^Error: ?/,''));throw e}finally{b.hidden=true}
+}
+
+async function boot(){
+  if(!TOK){showLogin();return}
+  try{B=await call('getBoot')}catch(e){
+    const m=String(e.message||e);
+    if(m.includes('NEED_LOGIN'))return;
+    if(m.includes('NO_ACCESS')){const em=m.split('NO_ACCESS:')[1]||'';
+      showLogin('',`<div class="panel"><div>החשבון <b dir="ltr">${esc(em)}</b> לא מופיע ברשימת המשתמשים. אפשר להיכנס עם טלפון וקוד:</div></div>`);return;}
+    if(false){const em=m.split('NO_ACCESS:')[1]||'';
+      app.innerHTML=`<div class="panel"><h1>אין גישה</h1><div>החשבון <b dir="ltr">${esc(em)||'(לא זוהה)'}</b> לא מופיע ברשימת המשתמשים של יאגו שטח, או שהוא לא פעיל.</div><div class="sub">בקש ממנהל להוסיף את האימייל הזה ללשונית "משתמשים" בגיליון, ואז לחץ רענון.</div></div>`;}
+    else app.innerHTML=`<div class="panel"><h1>שגיאה בטעינה</h1><div class="sub">${esc(m)}</div></div>`;
+    document.getElementById('whoami').textContent='';return;
+  }
+  document.getElementById('whoami').textContent=(B.me.role==='mgr'?'מנהל: ':'עובד: ')+B.me.name;
+  document.getElementById('logout').hidden=!B.me.viaPhone;
+  if(!SEEN){SEEN={};B.tasks.forEach(t=>SEEN[t.id]=Date.now());saveSeen()}
+  document.getElementById('tabs').hidden=false;
+  render();
+}
+async function reload(){B=await call('getBoot');if(view==='task'&&D){D=await call('getTask',D.task.id)}render()}
+document.getElementById('refresh').onclick=()=>{toast('מרענן…');reload().catch(e=>toast(String(e.message||e)))};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&B&&view!=='new')reload().catch(()=>{})});
+
+function go(v){view=v;render();window.scrollTo(0,0)}
+async function openTask(id){D=await act('getTask',id);SEEN[id]=Math.max(Date.now(),D.task.updated||0);saveSeen();view='task';openForm='';render();window.scrollTo(0,0)}
+
+function tabs(){
+  const t=B.me.role==='mgr'?[['home','לוח בקרה','home'],['new','משימה חדשה','plus'],['team','צוות','team']]:[['home','המשימות שלי','list'],['hist','הושלמו','done']];
+  const nav=document.querySelector('#tabs .in');
+  nav.innerHTML=t.map(([v,l,i])=>`<button data-v="${v}" ${view===v||((view==='task'||view==='accept')&&v==='home')?'aria-current="page"':''}>${ICON[i]}${l}</button>`).join('');
+  nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='home')reload().catch(()=>{});go(b.dataset.v)});
+}
+function card(t){
+  const [pc,sc]=ST[t.status]||['',''],p=t.total?Math.round(t.done/t.total*100):0;
+  return `<li><button class="card ${sc}" data-id="${esc(t.id)}"><span class="stripe"></span>
+  <div style="min-width:0"><div class="t">${esc(t.title)}</div>
+  <div class="m"><span>${esc(t.site)}</span><span>${esc(t.client)}</span><span>${fmt(t.date)}</span><span>${t.workers.map(w=>esc(uname(w))).join(', ')}</span></div>
+  ${t.status==='תקועה'&&t.issue?`<div class="m" style="color:var(--warn);font-weight:600">${esc(t.issue)}</div>`:''}
+  <div class="mini"><i style="width:${p}%"></i></div></div>
+  <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end"><span class="pill ${pc}">${esc(t.status)}</span>${isNew(t)?'<span class="new">חדש</span>':''}${t.prio?'<span class="prio">דחוף</span>':''}<span class="sub">${t.done}/${t.total}</span></div></button></li>`;
+}
+function bindCards(){app.querySelectorAll('.card').forEach(c=>c.onclick=()=>openTask(c.dataset.id))}
+const sortT=a=>a.slice().sort((x,y)=>(ORDER[x.status]-ORDER[y.status])||(y.prio-x.prio)||x.date.localeCompare(y.date));
+
+function mgrHome(){
+  const c=s=>B.tasks.filter(t=>t.status===s).length;
+  let list=sortT(B.tasks);
+  if(filter!=='all')list=list.filter(t=>t.status===filter);else list=list.filter(t=>t.status!=='הושלמה');
+  if(wfilter!=='all')list=list.filter(t=>t.workers.includes(wfilter));
+  const wk=B.users.filter(u=>u.role==='wrk');
+  app.innerHTML=`<div><h1>לוח בקרה</h1><div class="sub">${fmt(today())} · ${B.tasks.filter(t=>t.status!=='הושלמה').length} משימות פתוחות</div></div>
+  ${(()=>{const st=B.tasks.filter(t=>t.status==='תקועה');return st.length?`<div class="banner" role="alert"><h2>⚠ ${st.length===1?'בעיה פתוחה מהשטח':st.length+' בעיות פתוחות מהשטח'} – ממתינות לטיפול</h2>${st.map(t=>`<button data-open="${esc(t.id)}"><b>${esc(t.site)} – ${esc(t.title)}</b>${esc(t.issue)} · ${t.workers.map(w=>esc(uname(w))).join(', ')}</button>`).join('')}</div>`:''})()}
+  <div class="stats">
+   <button class="stat s-warn" data-f="תקועה" aria-pressed="${filter==='תקועה'}"><b>${c('תקועה')}</b><span>תקועות</span></button>
+   <button class="stat s-run" data-f="בביצוע" aria-pressed="${filter==='בביצוע'}"><b>${c('בביצוע')}</b><span>בביצוע</span></button>
+   <button class="stat" data-f="ממתינה" aria-pressed="${filter==='ממתינה'}"><b>${c('ממתינה')}</b><span>ממתינות</span></button>
+   <button class="stat s-ok" data-f="הושלמה" aria-pressed="${filter==='הושלמה'}"><b>${c('הושלמה')}</b><span>הושלמו</span></button></div>
+  <div class="chips"><button class="chip" data-w="all" aria-pressed="${wfilter==='all'}">כל העובדים</button>${wk.map(w=>`<button class="chip" data-w="${esc(w.email)}" aria-pressed="${wfilter===w.email}">${esc(w.name)}</button>`).join('')}</div>
+  <ul class="list">${list.map(card).join('')||'<li class="empty">אין משימות כאן</li>'}</ul>
+  <div class="panel"><h2>ייבוא משימות מדרייב</h2><div class="sub">שומרים קובץ לפי התבנית בתיקייה "ייבוא משימות", ולוחצים ייבוא. נוצרת משימה לכל אתר.</div>
+   <div class="linkrow"><button class="btn primary" id="imp">ייבוא מדרייב</button><a class="lnk" href="${TEMPLATE_URL}" target="_blank" rel="noopener">התבנית</a><a class="lnk" href="${IMPORT_URL}" target="_blank" rel="noopener">תיקיית הייבוא</a><a class="lnk" href="${RECEIPTS_URL}" target="_blank" rel="noopener">קבלות חתומות</a></div>
+   <div id="imp-r"></div></div>`;
+  app.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openTask(b.dataset.open));
+  document.getElementById('imp').onclick=async()=>{const r=await act('importFromDrive');const el=document.getElementById('imp-r');
+    el.innerHTML=r.tasks.length?`<div class="okbox">יובאו ${r.tasks.length} משימות: ${r.tasks.map(t=>esc(t.site)+' – '+esc(t.title)+' ('+t.items+' סעיפים)').join(' · ')}</div>`:'<div class="sub">לא נמצאו קבצים חדשים בתיקיית הייבוא.</div>';
+    if(r.warnings.length)el.insertAdjacentHTML('beforeend','<div class="alert">'+r.warnings.map(esc).join('<br>')+'</div>');
+    if(r.tasks.length){B=await call('getBoot');const keep=el.innerHTML;render();document.getElementById('imp-r').innerHTML=keep;}};
+  app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=filter===b.dataset.f?'all':b.dataset.f;render()});
+  app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{wfilter=b.dataset.w;render()});
+  bindCards();
+}
+function mgrNew(){
+  const wk=B.users.filter(u=>u.role==='wrk');
+  app.innerHTML=`<h1>משימה חדשה</h1>
+  <form class="panel" id="nf">
+   <label class="f">כותרת המשימה<input type="text" id="n-title" required></label>
+   <div class="row"><label class="f">לקוח<input type="text" id="n-client"></label><label class="f">אתר<input type="text" id="n-site"></label></div>
+   <label class="f">כתובת<input type="text" id="n-addr"></label>
+   <div class="row"><label class="f">תאריך ביצוע<input type="date" id="n-date" value="${today()}"></label>
+    <label class="f" style="flex:0 0 auto;flex-direction:row;align-items:center;gap:6px;padding-bottom:10px;color:var(--ink)"><input type="checkbox" id="n-prio" style="width:20px;height:20px"> דחוף</label></div>
+   <div><div class="sub" style="margin-bottom:4px">עובדים משובצים</div><div class="chips">${wk.map(w=>`<button type="button" class="chip" data-e="${esc(w.email)}" aria-pressed="false">${esc(w.name)}</button>`).join('')||'<span class="sub">אין עובדים פעילים בלשונית משתמשים</span>'}</div></div>
+   <label class="f">תיאור והנחיות<textarea id="n-desc"></textarea></label>
+   <label class="f">צ'ק-ליסט (שורה לכל סעיף)<textarea id="n-ck" style="min-height:130px"></textarea></label>
+   <div class="alert" id="n-err" hidden>יש לבחור לפחות עובד אחד</div>
+   <button class="btn primary wide" type="submit">שלח משימה לעובדים</button>
+  </form>`;
+  const sel=new Set();
+  app.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const e=b.dataset.e;sel.has(e)?sel.delete(e):sel.add(e);b.setAttribute('aria-pressed',sel.has(e))});
+  document.getElementById('nf').onsubmit=async ev=>{ev.preventDefault();
+    if(!sel.size){document.getElementById('n-err').hidden=false;return}
+    const v=id=>document.getElementById(id).value.trim();
+    await act('createTask',{title:v('n-title'),client:v('n-client'),site:v('n-site'),address:v('n-addr'),date:v('n-date'),prio:document.getElementById('n-prio').checked,workers:[...sel],desc:v('n-desc'),checklist:document.getElementById('n-ck').value});
+    toast('המשימה נשלחה');B=await call('getBoot');go('home')};
+}
+function mgrTeam(){
+  app.innerHTML=`<h1>צוות</h1><ul class="list">${B.users.map(u=>{const ts=B.tasks.filter(t=>t.workers.includes(u.email));const c=s=>ts.filter(t=>t.status===s).length;
+  return `<li class="panel wk"><div class="av">${esc(u.name[0]||'?')}</div><div style="min-width:0"><b>${esc(u.name)}</b> <span class="sub">${u.role==='mgr'?'מנהל':'עובד'}</span>
+  <div class="sub">${c('בביצוע')} בביצוע · ${c('ממתינה')} ממתינות · ${c('תקועה')} תקועות · ${c('הושלמה')} הושלמו</div></div>
+  ${u.role==='wrk'?`<button class="btn" data-w="${esc(u.email)}">משימות</button>`:'<span></span>'}</li>`}).join('')}</ul>
+  <div class="sub">להוספת עובד: שורה חדשה בלשונית "משתמשים" עם שם, תפקיד, טלפון וקוד אישי (4 ספרות). העובד נכנס בטלפון ובקוד, בלי Gmail. לחסימת עובד: "פעיל" = FALSE או החלפת הקוד.</div>`;
+  app.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{wfilter=b.dataset.w;filter='all';go('home')});
+}
+function wrkHome(done){
+  const ts=sortT(B.tasks.filter(t=>done?t.status==='הושלמה':t.status!=='הושלמה'));
+  app.innerHTML=`<div><h1>${done?'משימות שהושלמו':'המשימות שלי'}</h1><div class="sub">${done?'':'היום '+fmt(today())}</div></div>
+  <ul class="list">${ts.map(card).join('')||`<li class="empty">${done?'עדיין אין משימות שהושלמו':'אין משימות פתוחות. משימה חדשה מהמנהל תופיע כאן.'}</li>`}</ul>`;
+  bindCards();
+}
+
+function shrink(file,max,q){return new Promise((res,rej)=>{const r=new FileReader();r.onerror=rej;r.onload=()=>{const im=new Image();im.onerror=rej;im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q||.72))};im.src=r.result};r.readAsDataURL(file)})}
+
+const SV={cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+ note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+ bad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>'};
+function lightbox(ph){
+  const el=document.createElement('div');el.className='lb';
+  el.innerHTML=`<img alt="תמונה" src="${esc(ph.thumb)}"><div>${esc(ph.by)} · ${esc(ph.at)} · טוען בגודל מלא…</div><button>סגירה</button>`;
+  document.body.appendChild(el);const close=()=>el.remove();el.querySelector('button').onclick=close;el.onclick=e=>{if(e.target===el)close()};
+  call('getPhoto',ph.id).then(u=>{if(u){el.querySelector('img').src=u;el.querySelector('div').textContent=ph.by+' · '+ph.at}}).catch(()=>{el.querySelector('div').textContent=ph.by+' · '+ph.at});
+}
+function task(){
+  const {task:t,items,photos,notes=[],hours,mats,log}=D, mgr=B.me.role==='mgr', [pc]=ST[t.status]||[''];
+  const live=t.status!=='הושלמה', working=t.status==='בביצוע'||t.status==='תקועה';
+  const canTick=(working||mgr)&&live, p=t.total?Math.round(t.done/t.total*100):0;
+  const totalH=hours.reduce((a,b)=>a+b.h,0);
+  const pOf=k=>photos.filter(ph=>ph.item===k), nOf=k=>notes.filter(n=>n.item===k);
+  const thumbs=list=>list.length?`<div class="thumbs">${list.map(ph=>`<button type="button" data-ph="${esc(ph.id)}" aria-label="תמונה של ${esc(ph.by)}"><img src="${esc(ph.thumb)}" alt=""></button>`).join('')}</div>`:'';
+  const noteList=list=>list.length?`<div class="notes">${list.map(n=>`<div class="note ${n.type==='בעיה'?'bad':''}">${n.type==='בעיה'?'<b>⚠ בעיה: </b>':''}${esc(n.text)}<small>${esc(n.who)} · ${esc(n.at)}</small></div>`).join('')}</div>`:'';
+  const form=k=>openForm&&openForm.split('|')[1]===k?`<div class="iform"><textarea id="ftext" placeholder="${openForm.startsWith('bad')?'מה הבעיה? (חסר חומר, אין גישה, צריך החלטה…)':'כתוב הערה…'}"></textarea>
+    <div class="row"><button class="btn" data-cancel style="flex:0 0 auto">ביטול</button><button class="btn ${openForm.startsWith('bad')?'warnb':'primary'}" data-send>${openForm.startsWith('bad')?'שלח בעיה למנהל':'שמור הערה'}</button></div></div>`:'';
+  const acts=k=>live?`<div class="iact">
+    <label class="ia cam">${SV.cam}צילום<input type="file" accept="image/\x2a" capture="environment" data-up="${esc(k)}"></label>
+    <button class="ia" data-f="note|${esc(k)}" aria-pressed="${openForm==='note|'+k}">${SV.note}הערה</button>
+    <button class="ia bad" data-f="bad|${esc(k)}" aria-pressed="${openForm==='bad|'+k}">${SV.bad}בעיה</button></div>${form(k)}`:'';
+  const itemCard=i=>{const bad=nOf(i.id).some(n=>n.type==='בעיה')&&t.status==='תקועה'&&t.issue.indexOf('סעיף '+i.n+' ')===0;
+    return `<div class="item ${i.done?'done':''} ${bad?'bad':''}">
+    <div class="ih"><label class="tick"><input type="checkbox" data-i="${esc(i.id)}" ${i.done?'checked':''} ${canTick?'':'disabled'} aria-label="סעיף ${esc(i.n)} בוצע"><span></span></label>
+     <div class="itx"><span class="num">${esc(i.n)}.</span> <span class="tt">${esc(i.text)}</span>${i.done?`<span class="who">בוצע · ${esc(i.by)} · ${esc(i.at)}</span>`:''}</div></div>
+    ${thumbs(pOf(i.id))}${noteList(nOf(i.id))}${acts(i.id)}</div>`};
+  const gen=photos.filter(ph=>!ph.item);
+  app.innerHTML=`<button class="back" id="bk">→ חזרה למשימות</button>
+  <div class="panel">
+   <div style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between"><h1>${esc(t.title)}</h1><span class="pill ${pc}">${esc(t.status)}</span></div>
+   <div class="kv"><div><span>לקוח</span><b>${esc(t.client)}</b></div><div><span>אתר</span><b>${esc(t.site)}</b></div>${t.address?`<div><span>כתובת</span><b>${esc(t.address)}</b></div>`:''}<div><span>תאריך</span><b>${fmt(t.date)}</b></div><div><span>צוות</span><b>${t.workers.map(w=>esc(uname(w))).join(', ')}</b></div>${t.started?`<div><span>התחלה</span><b>${t.started}</b></div>`:''}${t.finished?`<div><span>סיום</span><b>${t.finished}</b></div>`:''}</div>
+   ${t.desc?`<div>${esc(t.desc)}</div>`:''}
+   <div class="linkrow">${t.address?`<a class="lnk" href="https://waze.com/ul?q=${encodeURIComponent(t.address)}" target="_blank" rel="noopener">ניווט ב-Waze</a>`:''}${t.docs?`<a class="lnk" href="${esc(t.docs)}" target="_blank" rel="noopener">מסמכי האתר</a>`:(mgr?'<button class="lnk" id="mkdocs">יצירת תיקיית מסמכים לאתר</button>':'')}${t.receipt?`<a class="lnk" href="${esc(t.receipt)}" target="_blank" rel="noopener">קבלת העבודה החתומה (PDF)</a>`:''}</div>
+   ${t.status==='תקועה'?`<div class="alert">⚠ בעיה פתוחה: ${esc(t.issue)}</div>`:''}
+   ${t.status==='ממתינה'?'<button class="btn go wide" id="start">▶ התחל עבודה</button>':''}
+   ${mgr&&t.status==='תקועה'?'<button class="btn primary" id="resolve">הבעיה טופלה, להמשיך עבודה</button>':''}
+   ${mgr&&!live?'<button class="btn" id="reopen">פתח מחדש</button>':''}
+  </div>
+  <div class="panel"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>סעיפי העבודה</h2><span class="sub">${t.done}/${t.total} בוצעו · ${p}%</span></div>
+   <div class="prog"><i style="width:${p}%"></i></div>
+   ${!canTick&&live?'<div class="sub">לחץ "התחל עבודה" כדי לסמן סעיפים. צילום והערות אפשר כבר עכשיו.</div>':''}
+   ${items.map(itemCard).join('')||'<div class="sub">אין סעיפים</div>'}
+   ${mgr&&live?'<div class="row"><label class="f">סעיף נוסף<input type="text" id="ni"></label><button class="btn" id="ni-b">הוסף</button></div>':''}
+  </div>
+  <div class="panel"><h2>תמונות והערות כלליות למשימה</h2>
+   ${live?`<div class="bigact"><label class="ia cam" style="min-height:52px">${SV.cam}צילום התחלה<input type="file" accept="image/\x2a" capture="environment" data-up="" data-k="לפני"></label><label class="ia cam" style="min-height:52px">${SV.cam}צילום סיום<input type="file" accept="image/\x2a" capture="environment" data-up="" data-k="אחרי"></label></div>`:''}
+   ${thumbs(gen)}${noteList(nOf(''))}
+   ${live?`<div class="iact" style="grid-template-columns:1fr 1fr"><button class="ia" data-f="note|" aria-pressed="${openForm==='note|'}">${SV.note}הערה כללית</button><button class="ia bad" data-f="bad|" aria-pressed="${openForm==='bad|'}">${SV.bad}בעיה כללית</button></div>${form('')}`:''}
+   ${!gen.length&&!nOf('').length&&!live?'<div class="sub">אין תמונות או הערות</div>':''}
+  </div>
+  <details class="panel" ${hours.length||mats.length?'':''}><summary>שעות וחומרים (${totalH} ש' · ${mats.length} חומרים)</summary>
+   <table><thead><tr><th>עובד</th><th>תאריך</th><th>שעות</th></tr></thead><tbody>${hours.map(h=>`<tr><td>${esc(h.who)}</td><td class="n">${esc(h.date)}</td><td class="n">${h.h}</td></tr>`).join('')}<tr><td colspan="2"><b>סה"כ</b></td><td class="n"><b>${totalH}</b></td></tr></tbody></table>
+   ${live?'<div class="row"><label class="f">השעות שלי היום<input type="number" id="hh" min="0.5" max="24" step="0.5" inputmode="decimal"></label><button class="btn" id="hh-b">דווח</button></div>':''}
+   <table><thead><tr><th>חומר</th><th>כמות</th><th>דווח ע"י</th></tr></thead><tbody>${mats.map(m=>`<tr><td>${esc(m.name)}</td><td class="n">${esc(m.qty)} ${esc(m.unit)}</td><td>${esc(m.by)}</td></tr>`).join('')||'<tr><td colspan="3" class="sub">לא דווחו חומרים</td></tr>'}</tbody></table>
+   ${live?'<div class="row"><label class="f">חומר<input type="text" id="mn"></label><label class="f" style="max-width:90px">כמות<input type="text" id="mq" inputmode="decimal"></label><label class="f" style="max-width:90px">יחידה<select id="mu"><option>מ\'</option><option>יח\'</option><option>ק"ג</option><option>אחר</option></select></label><button class="btn" id="m-b">הוסף</button></div>':''}
+  </details>
+  ${live&&working?`<div class="panel" style="background:var(--yel);border-color:#e7df7a"><h2>סיום העבודה</h2><div class="sub">הלקוח עובר על סיכום העבודה וחותם על קבלתה. נשמר PDF חתום בדרייב.</div><button class="btn okb wide" id="to-accept">✓ סיום משימה וחתימת לקוח</button></div>`:''}
+  ${t.signer?`<div class="panel"><h2>העבודה התקבלה ונחתמה</h2><div>${esc(t.signer)}${t.signerRole?' · '+esc(t.signerRole):''}${t.signerPhone?' · '+esc(t.signerPhone):''}</div>${t.clientNotes?`<div class="sub">הערות הלקוח: ${esc(t.clientNotes)}</div>`:''}${t.sig?`<img class="sig" src="${esc(t.sig)}" alt="חתימה">`:''}${t.receipt?`<a class="lnk" href="${esc(t.receipt)}" target="_blank" rel="noopener">פתיחת קבלת העבודה (PDF)</a>`:''}</div>`:''}
+  <details class="panel"><summary>יומן פעילות (${log.length})</summary><ul class="log">${log.map(e=>`<li>${esc(e.at)} · <b>${esc(e.who)}</b> · ${esc(e.text)}</li>`).join('')||'<li>אין פעילות</li>'}</ul></details>`;
+
+  const $=id=>document.getElementById(id), id=t.id;
+  const run=async(fn,...a)=>{D=await act(fn,id,...a);SEEN[id]=Date.now();saveSeen();B=await call('getBoot');render()};
+  $('bk').onclick=()=>go('home');
+  if($('start'))$('start').onclick=()=>run('startTask').then(()=>toast('העבודה התחילה'));
+  if($('resolve'))$('resolve').onclick=()=>run('resolveIssue');
+  if($('reopen'))$('reopen').onclick=()=>run('setStatus','בביצוע');
+  if($('ni-b'))$('ni-b').onclick=()=>{const v=$('ni').value.trim();if(v)run('addItem',v)};
+  if($('mkdocs'))$('mkdocs').onclick=()=>run('linkSiteDocs');
+  app.querySelectorAll('.tick input').forEach(cb=>cb.onchange=()=>run('toggleItem',cb.dataset.i,cb.checked).catch(()=>{cb.checked=!cb.checked}));
+  app.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>lightbox(photos.find(ph=>ph.id===b.dataset.ph)));
+  app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{openForm=openForm===b.dataset.f?'':b.dataset.f;render();const tx=$('ftext');if(tx)tx.focus()});
+  app.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{openForm='';render()});
+  app.querySelectorAll('[data-send]').forEach(b=>b.onclick=async()=>{const v=$('ftext').value.trim();if(!v){toast('כתוב משהו קודם');return}
+    const [mode,k]=openForm.split('|');try{if(mode==='bad'){await run('reportIssue',v,k);toast('הבעיה נשלחה למנהל')}else{await run('addNote',k,v);toast('ההערה נשמרה')}openForm='';render()}catch(e){}});
+  app.querySelectorAll('[data-up]').forEach(inp=>inp.onchange=async()=>{const f=inp.files[0];if(!f)return;
+    try{const big=await shrink(f,1400),th=await shrink(f,320,.6);const k=inp.dataset.up;await run('uploadPhoto',k?'סעיף':inp.dataset.k,big,k,th);toast('התמונה נשמרה')}catch(e){}});
+  if($('hh-b'))$('hh-b').onclick=()=>{const h=+$('hh').value;if(h>0)run('addHours',h)};
+  if($('m-b'))$('m-b').onclick=()=>{const n=$('mn').value.trim();if(n)run('addMaterial',n,$('mq').value.trim(),$('mu').value)};
+  if($('to-accept'))$('to-accept').onclick=()=>{view='accept';render();window.scrollTo(0,0)};
+}
+
+function accept(){
+  const {task:t,items,photos,hours,mats}=D;
+  const done=items.filter(i=>i.done),open=items.filter(i=>!i.done),totalH=hours.reduce((a,b)=>a+b.h,0),after=photos.filter(p=>p.kind==='אחרי');
+  app.innerHTML=`<button class="back" id="bk">→ חזרה למשימה</button>
+  <div class="panel"><h1>קבלת עבודה</h1><div class="sub">${esc(t.title)} · ${esc(t.site)} · ${esc(t.client)}</div>
+   <div class="sumgrid"><div><b>${done.length}/${items.length}</b>סעיפים בוצעו</div><div><b>${totalH}</b>שעות עבודה</div><div><b>${after.length}</b>תמונות סיום</div></div></div>
+  <div class="panel"><h2>מה בוצע</h2><div>${done.map(i=>`<div class="it-ok">✔ ${esc(i.n)}. ${esc(i.text)}</div>`).join('')||'<div class="sub">לא סומנו סעיפים</div>'}${open.map(i=>`<div class="it-no">✖ ${esc(i.n)}. ${esc(i.text)} (לא בוצע)</div>`).join('')}</div>
+   ${mats.length?`<h2>חומרים</h2><div>${mats.map(m=>esc(m.name)+' – '+esc(m.qty)+' '+esc(m.unit)).join('<br>')}</div>`:''}
+   ${after.length?`<div class="photos">${after.map(ph=>`<div class="ph"><img src="${esc(ph.thumb)}" alt="תמונת סיום"><em>סיום</em></div>`).join('')}</div>`:'<div class="alert">לא הועלו תמונות סיום. מומלץ לצלם לפני החתימה.</div>'}</div>
+  <div class="panel"><h2>אישור הלקוח</h2>
+   <div class="decl">אני מאשר/ת כי העבודה המפורטת לעיל בוצעה ונמסרה לי${open.length?', למעט הסעיפים המסומנים כלא בוצעו':''}.</div>
+   <label class="f">הערות הלקוח<textarea id="ac-notes"></textarea></label>
+   <div class="row"><label class="f">שם החותם<input type="text" id="ac-name" autocomplete="name"></label><label class="f">תפקיד<input type="text" id="ac-role"></label></div>
+   <label class="f">טלפון<input type="text" id="ac-phone" inputmode="tel" dir="ltr"></label>
+   <div class="sub">חתימה</div><canvas class="pad" id="pad" aria-label="משטח חתימה"></canvas>
+   <div class="row"><button class="btn" id="sg-c" style="flex:0 0 auto">נקה חתימה</button><button class="btn okb" id="fin">אישור וחתימה</button></div>
+   <div class="alert" id="fin-err" hidden></div></div>`;
+  const $=x=>document.getElementById(x);
+  $('bk').onclick=()=>{view='task';render();window.scrollTo(0,0)};
+  const pad=$('pad'),r=pad.getBoundingClientRect(),dpr=window.devicePixelRatio||1;pad.width=r.width*dpr;pad.height=r.height*dpr;
+  const x=pad.getContext('2d');x.scale(dpr,dpr);x.lineWidth=2.4;x.lineCap='round';x.strokeStyle='#172317';let dr=false,dirty=false;
+  const P=e=>{const b=pad.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+  pad.onpointerdown=e=>{dr=dirty=true;pad.setPointerCapture(e.pointerId);x.beginPath();x.moveTo(...P(e))};
+  pad.onpointermove=e=>{if(dr){x.lineTo(...P(e));x.stroke()}};pad.onpointerup=pad.onpointercancel=()=>dr=false;
+  $('sg-c').onclick=()=>{x.clearRect(0,0,pad.width,pad.height);dirty=false};
+  $('fin').onclick=async()=>{const name=$('ac-name').value.trim(),err=$('fin-err');
+    if(!name||!dirty){err.hidden=false;err.textContent='נדרשים שם וחתימה של הלקוח';return}
+    const c=document.createElement('canvas');c.width=600;c.height=Math.round(600*r.height/r.width);const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);cx.drawImage(pad,0,0,c.width,c.height);
+    $('fin').disabled=true;
+    try{D=await act('finishTask',t.id,{name,role:$('ac-role').value.trim(),phone:$('ac-phone').value.trim(),notes:$('ac-notes').value.trim(),sig:c.toDataURL('image/png')});}catch(e){$('fin').disabled=false;return}
+    B=await call('getBoot');
+    app.innerHTML=`<div class="panel"><h1>העבודה נמסרה ונחתמה</h1><div class="okbox">תודה, ${esc(name)}. קבלת העבודה נשמרה.</div>${D.task.receipt?`<a class="lnk" href="${esc(D.task.receipt)}" target="_blank" rel="noopener">פתיחת קבלת העבודה (PDF)</a>`:'<div class="sub">המשימה נסגרה. קובץ ה-PDF לא נוצר, המנהל יראה זאת ביומן.</div>'}<button class="btn primary" id="home">חזרה למשימות</button></div>`;
+    $('home').onclick=()=>go('home');window.scrollTo(0,0)};
+}
+
+function render(){
+  if(!B)return;tabs();
+  if(view==='task'&&D)return task();
+  if(view==='accept'&&D)return accept();
+  if(B.me.role==='mgr')({home:mgrHome,new:mgrNew,team:mgrTeam}[view]||mgrHome)();
+  else (view==='hist'?()=>wrkHome(true):()=>wrkHome(false))();
+}
+boot();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+})();
+</script>
+</body>
+</html>
