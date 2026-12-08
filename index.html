@@ -119,6 +119,10 @@ textarea{min-height:70px;resize:vertical}
 .banner{background:var(--warn);color:#fff;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .banner h2{margin:0;color:#fff;font-size:17px}.banner button{font:inherit;text-align:start;background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:8px 10px;cursor:pointer}
 .banner button b{display:block}
+.xdel{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;color:var(--muted);border-radius:8px;padding:2px 8px;margin-inline-end:6px;cursor:pointer;min-height:28px}
+.xdel.sure{background:var(--warn);color:#fff;border-color:var(--warn)}
+.note .xdel{float:left;margin:0 0 0 6px}.imgr{order:3;display:flex;gap:2px;margin-inline-start:auto}
+.danger{border:1px solid var(--warn);background:var(--warn-bg)}
 .prog{height:10px;background:var(--field);border-radius:99px;overflow:hidden;border:1px solid var(--line)}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--navy),#3aa53a)}
 .item{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;background:#fff}
 .item.done{background:var(--soft)}.item.bad{border-color:var(--warn);background:var(--warn-bg)}
@@ -255,7 +259,7 @@ async function openTask(id){D=await act('getTask',id);SEEN[id]=Math.max(Date.now
 function tabs(){
   const t=B.me.role==='mgr'?[['home','לוח בקרה','home'],['new','משימה חדשה','plus'],['team','צוות','team']]:[['home','המשימות שלי','list'],['hist','הושלמו','done']];
   const nav=document.querySelector('#tabs .in');
-  nav.innerHTML=t.map(([v,l,i])=>`<button data-v="${v}" ${view===v||((view==='task'||view==='accept')&&v==='home')?'aria-current="page"':''}>${ICON[i]}${l}</button>`).join('');
+  nav.innerHTML=t.map(([v,l,i])=>`<button data-v="${v}" ${view===v||((view==='task'||view==='accept'||view==='edit')&&v==='home')?'aria-current="page"':''}>${ICON[i]}${l}</button>`).join('');
   nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='home')reload().catch(()=>{});go(b.dataset.v)});
 }
 function card(t){
@@ -357,16 +361,19 @@ function task(){
   const totalH=hours.reduce((a,b)=>a+b.h,0);
   const pOf=k=>photos.filter(ph=>ph.item===k), nOf=k=>notes.filter(n=>n.item===k);
   const thumbs=list=>list.length?`<div class="thumbs">${list.map(ph=>`<button type="button" data-ph="${esc(ph.id)}" aria-label="תמונה של ${esc(ph.by)}"><img src="${esc(ph.thumb)}" alt=""></button>`).join('')}</div>`:'';
-  const noteList=list=>list.length?`<div class="notes">${list.map(n=>`<div class="note ${n.type==='בעיה'?'bad':''}">${n.type==='בעיה'?'<b>⚠ בעיה: </b>':''}${esc(n.text)}<small>${esc(n.who)} · ${esc(n.at)}</small></div>`).join('')}</div>`:'';
-  const form=k=>openForm&&openForm.split('|')[1]===k?`<div class="iform"><textarea id="ftext" placeholder="${openForm.startsWith('bad')?'מה הבעיה? (חסר חומר, אין גישה, צריך החלטה…)':'כתוב הערה…'}"></textarea>
-    <div class="row"><button class="btn" data-cancel style="flex:0 0 auto">ביטול</button><button class="btn ${openForm.startsWith('bad')?'warnb':'primary'}" data-send>${openForm.startsWith('bad')?'שלח בעיה למנהל':'שמור הערה'}</button></div></div>`:'';
+  const canDelE=who=>mgr||(who===B.me.name&&live);
+  const xBtn=(kind,row,who)=>canDelE(who)?`<button class="xdel" data-del="${kind}|${row}" aria-label="מחיקה">✕</button>`:'';
+  const noteList=list=>list.length?`<div class="notes">${list.map(n=>`<div class="note ${n.type==='בעיה'?'bad':''}">${xBtn('notes',n.row,n.who)}${n.type==='בעיה'?'<b>⚠ בעיה: </b>':''}${esc(n.text)}<small>${esc(n.who)} · ${esc(n.at)}</small></div>`).join('')}</div>`:'';
+  const fm=openForm.split('|')[0], fEdit=fm==='edit', fBad=fm==='bad';
+  const form=k=>openForm&&openForm.split('|')[1]===k?`<div class="iform"><textarea id="ftext" placeholder="${fBad?'מה הבעיה? (חסר חומר, אין גישה, צריך החלטה…)':fEdit?'נוסח הסעיף':'כתוב הערה…'}">${fEdit?esc((items.find(i=>i.id===k)||{}).text):''}</textarea>
+    <div class="row"><button class="btn" data-cancel style="flex:0 0 auto">ביטול</button><button class="btn ${fBad?'warnb':'primary'}" data-send>${fBad?'שלח בעיה למנהל':fEdit?'שמור את הסעיף':'שמור הערה'}</button></div></div>`:'';
   const acts=k=>live?`<div class="iact">
     <label class="ia cam">${SV.cam}צילום<input type="file" accept="image/\x2a" capture="environment" data-up="${esc(k)}"></label>
     <button class="ia" data-f="note|${esc(k)}" aria-pressed="${openForm==='note|'+k}">${SV.note}הערה</button>
     <button class="ia bad" data-f="bad|${esc(k)}" aria-pressed="${openForm==='bad|'+k}">${SV.bad}בעיה</button></div>${form(k)}`:'';
   const itemCard=i=>{const bad=nOf(i.id).some(n=>n.type==='בעיה')&&t.status==='תקועה'&&t.issue.indexOf('סעיף '+i.n+' ')===0;
     return `<div class="item ${i.done?'done':''} ${bad?'bad':''}">
-    <div class="ih"><label class="tick"><input type="checkbox" data-i="${esc(i.id)}" ${i.done?'checked':''} ${canTick?'':'disabled'} aria-label="סעיף ${esc(i.n)} בוצע"><span></span></label>
+    <div class="ih">${mgr?`<span class="imgr"><button class="xdel" data-f="edit|${esc(i.id)}" aria-label="תיקון הסעיף">✎</button><button class="xdel" data-delitem="${esc(i.id)}" aria-label="מחיקת הסעיף">🗑</button></span>`:''}<label class="tick"><input type="checkbox" data-i="${esc(i.id)}" ${i.done?'checked':''} ${canTick?'':'disabled'} aria-label="סעיף ${esc(i.n)} בוצע"><span></span></label>
      <div class="itx"><span class="num">${esc(i.n)}.</span> <span class="tt">${esc(i.text)}</span>${i.done?`<span class="who">בוצע · ${esc(i.by)} · ${esc(i.at)}</span>`:''}</div></div>
     ${thumbs(pOf(i.id))}${noteList(nOf(i.id))}${acts(i.id)}</div>`};
   const gen=photos.filter(ph=>!ph.item);
@@ -380,6 +387,7 @@ function task(){
    ${t.status==='ממתינה'?'<button class="btn go wide" id="start">▶ התחל עבודה</button>':''}
    ${mgr&&t.status==='תקועה'?'<button class="btn primary" id="resolve">הבעיה טופלה, להמשיך עבודה</button>':''}
    ${mgr&&!live?'<button class="btn" id="reopen">פתח מחדש</button>':''}
+   ${mgr?'<button class="btn" id="editT">✎ תיקון פרטי המשימה / מחיקה</button>':''}
   </div>
   <div class="panel"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2>סעיפי העבודה</h2><span class="sub">${t.done}/${t.total} בוצעו · ${p}%</span></div>
    <div class="prog"><i style="width:${p}%"></i></div>
@@ -394,9 +402,9 @@ function task(){
    ${!gen.length&&!nOf('').length&&!live?'<div class="sub">אין תמונות או הערות</div>':''}
   </div>
   <details class="panel" ${hours.length||mats.length?'':''}><summary>שעות וחומרים (${totalH} ש' · ${mats.length} חומרים)</summary>
-   <table><thead><tr><th>עובד</th><th>תאריך</th><th>שעות</th></tr></thead><tbody>${hours.map(h=>`<tr><td>${esc(h.who)}</td><td class="n">${esc(h.date)}</td><td class="n">${h.h}</td></tr>`).join('')}<tr><td colspan="2"><b>סה"כ</b></td><td class="n"><b>${totalH}</b></td></tr></tbody></table>
+   <table><thead><tr><th>עובד</th><th>תאריך</th><th>שעות</th></tr></thead><tbody>${hours.map(h=>`<tr><td>${xBtn('hours',h.row,h.who)}${esc(h.who)}</td><td class="n">${esc(h.date)}</td><td class="n">${h.h}</td></tr>`).join('')}<tr><td colspan="2"><b>סה"כ</b></td><td class="n"><b>${totalH}</b></td></tr></tbody></table>
    ${live?'<div class="row"><label class="f">השעות שלי היום<input type="number" id="hh" min="0.5" max="24" step="0.5" inputmode="decimal"></label><button class="btn" id="hh-b">דווח</button></div>':''}
-   <table><thead><tr><th>חומר</th><th>כמות</th><th>דווח ע"י</th></tr></thead><tbody>${mats.map(m=>`<tr><td>${esc(m.name)}</td><td class="n">${esc(m.qty)} ${esc(m.unit)}</td><td>${esc(m.by)}</td></tr>`).join('')||'<tr><td colspan="3" class="sub">לא דווחו חומרים</td></tr>'}</tbody></table>
+   <table><thead><tr><th>חומר</th><th>כמות</th><th>דווח ע"י</th></tr></thead><tbody>${mats.map(m=>`<tr><td>${xBtn('mats',m.row,m.by)}${esc(m.name)}</td><td class="n">${esc(m.qty)} ${esc(m.unit)}</td><td>${esc(m.by)}</td></tr>`).join('')||'<tr><td colspan="3" class="sub">לא דווחו חומרים</td></tr>'}</tbody></table>
    ${live?'<div class="row"><label class="f">חומר<input type="text" id="mn"></label><label class="f" style="max-width:90px">כמות<input type="text" id="mq" inputmode="decimal"></label><label class="f" style="max-width:90px">יחידה<select id="mu"><option>מ\'</option><option>יח\'</option><option>ק"ג</option><option>אחר</option></select></label><button class="btn" id="m-b">הוסף</button></div>':''}
   </details>
   ${live&&working?`<div class="panel" style="background:var(--yel);border-color:#e7df7a"><h2>סיום העבודה</h2><div class="sub">הלקוח עובר על סיכום העבודה וחותם על קבלתה. נשמר PDF חתום בדרייב.</div><button class="btn okb wide" id="to-accept">✓ סיום משימה וחתימת לקוח</button></div>`:''}
@@ -411,17 +419,51 @@ function task(){
   if($('reopen'))$('reopen').onclick=()=>run('setStatus','בביצוע');
   if($('ni-b'))$('ni-b').onclick=()=>{const v=$('ni').value.trim();if(v)run('addItem',v)};
   if($('mkdocs'))$('mkdocs').onclick=()=>run('linkSiteDocs');
+  if($('editT'))$('editT').onclick=()=>{view='edit';render();window.scrollTo(0,0)};
+  app.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure='1';b.textContent='מחק?';b.classList.add('sure');return}
+    const [kind,row]=b.dataset.del.split('|');try{await run('deleteEntry',kind,+row);toast('נמחק')}catch(e){}});
+  app.querySelectorAll('[data-delitem]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure='1';b.textContent='למחוק את הסעיף?';b.classList.add('sure');return}
+    try{await run('deleteItem',b.dataset.delitem);toast('הסעיף נמחק')}catch(e){}});
   app.querySelectorAll('.tick input').forEach(cb=>cb.onchange=()=>run('toggleItem',cb.dataset.i,cb.checked).catch(()=>{cb.checked=!cb.checked}));
   app.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>lightbox(photos.find(ph=>ph.id===b.dataset.ph)));
   app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{openForm=openForm===b.dataset.f?'':b.dataset.f;render();const tx=$('ftext');if(tx)tx.focus()});
   app.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{openForm='';render()});
   app.querySelectorAll('[data-send]').forEach(b=>b.onclick=async()=>{const v=$('ftext').value.trim();if(!v){toast('כתוב משהו קודם');return}
-    const [mode,k]=openForm.split('|');try{if(mode==='bad'){await run('reportIssue',v,k);toast('הבעיה נשלחה למנהל')}else{await run('addNote',k,v);toast('ההערה נשמרה')}openForm='';render()}catch(e){}});
+    const [mode,k]=openForm.split('|');try{if(mode==='edit'){await run('editItem',k,v);toast('הסעיף עודכן')}else if(mode==='bad'){await run('reportIssue',v,k);toast('הבעיה נשלחה למנהל')}else{await run('addNote',k,v);toast('ההערה נשמרה')}openForm='';render()}catch(e){}});
   app.querySelectorAll('[data-up]').forEach(inp=>inp.onchange=async()=>{const f=inp.files[0];if(!f)return;
     try{const big=await shrink(f,1400),th=await shrink(f,320,.6);const k=inp.dataset.up;await run('uploadPhoto',k?'סעיף':inp.dataset.k,big,k,th);toast('התמונה נשמרה')}catch(e){}});
   if($('hh-b'))$('hh-b').onclick=()=>{const h=+$('hh').value;if(h>0)run('addHours',h)};
   if($('m-b'))$('m-b').onclick=()=>{const n=$('mn').value.trim();if(n)run('addMaterial',n,$('mq').value.trim(),$('mu').value)};
   if($('to-accept'))$('to-accept').onclick=()=>{view='accept';render();window.scrollTo(0,0)};
+}
+
+function editTask(){
+  const t=D.task,wk=B.users.filter(u=>u.role==='wrk'),sel=new Set(t.workers);
+  const extra=t.workers.filter(e=>!wk.some(w=>w.email===e)).map(e=>({email:e,name:uname(e)}));
+  app.innerHTML=`<button class="back" id="bk">→ חזרה למשימה</button><h1>תיקון פרטי המשימה</h1>
+  <form class="panel" id="ef">
+   <label class="f">כותרת המשימה<input type="text" id="e-title" required value="${esc(t.title)}"></label>
+   <div class="row"><label class="f">לקוח<input type="text" id="e-client" value="${esc(t.client)}"></label><label class="f">אתר<input type="text" id="e-site" value="${esc(t.site)}"></label></div>
+   <label class="f">כתובת<input type="text" id="e-addr" value="${esc(t.address)}"></label>
+   <div class="row"><label class="f">תאריך ביצוע<input type="date" id="e-date" value="${esc(t.date)}"></label>
+    <label class="f" style="flex:0 0 auto;flex-direction:row;align-items:center;gap:6px;padding-bottom:10px;color:var(--ink)"><input type="checkbox" id="e-prio" style="width:20px;height:20px" ${t.prio?'checked':''}> דחוף</label></div>
+   <div><div class="sub" style="margin-bottom:4px">עובדים משובצים</div><div class="chips">${wk.concat(extra).map(w=>`<button type="button" class="chip" data-e="${esc(w.email)}" aria-pressed="${sel.has(w.email)}">${esc(w.name)}</button>`).join('')}</div></div>
+   <label class="f">תיאור והנחיות<textarea id="e-desc">${esc(t.desc)}</textarea></label>
+   <div class="sub">את סעיפי הצ'ק-ליסט מתקנים במסך המשימה, עם הכפתורים ✎ ו-🗑 ליד כל סעיף.</div>
+   <div class="alert" id="e-err" hidden>יש לבחור לפחות עובד אחד</div>
+   <button class="btn primary wide" type="submit">שמור את התיקונים</button>
+  </form>
+  <div class="panel danger"><h2>מחיקת המשימה</h2><div class="sub">המשימה תימחק עם כל הסעיפים, התמונות, השעות, החומרים וההערות שלה. אי אפשר לבטל.</div>
+   <button class="btn warnb" id="e-del">מחיקת המשימה</button></div>`;
+  const $=x=>document.getElementById(x);
+  $('bk').onclick=()=>{view='task';render();window.scrollTo(0,0)};
+  app.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const e=b.dataset.e;sel.has(e)?sel.delete(e):sel.add(e);b.setAttribute('aria-pressed',sel.has(e))});
+  $('ef').onsubmit=async ev=>{ev.preventDefault();if(!sel.size){$('e-err').hidden=false;return}
+    const v=x=>$(x).value.trim();
+    try{D=await act('updateTask',t.id,{title:v('e-title'),client:v('e-client'),site:v('e-site'),address:v('e-addr'),date:v('e-date'),prio:$('e-prio').checked,workers:[...sel],desc:v('e-desc')});
+      B=await call('getBoot');toast('המשימה עודכנה');view='task';render();window.scrollTo(0,0)}catch(e){}};
+  $('e-del').onclick=async()=>{const b=$('e-del');if(!b.dataset.sure){b.dataset.sure='1';b.textContent='לחץ שוב כדי למחוק לצמיתות';return}
+    try{await act('deleteTask',t.id);D=null;B=await call('getBoot');toast('המשימה נמחקה');go('home')}catch(e){}};
 }
 
 function accept(){
@@ -463,6 +505,7 @@ function render(){
   if(!B)return;tabs();
   if(view==='task'&&D)return task();
   if(view==='accept'&&D)return accept();
+  if(view==='edit'&&D)return editTask();
   if(B.me.role==='mgr')({home:mgrHome,new:mgrNew,team:mgrTeam}[view]||mgrHome)();
   else (view==='hist'?()=>wrkHome(true):()=>wrkHome(false))();
 }
