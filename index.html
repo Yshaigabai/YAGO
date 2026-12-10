@@ -134,7 +134,7 @@ textarea{min-height:70px;resize:vertical}
 .tick input:disabled+span{opacity:.55}.tick input:focus-visible+span{outline:3px solid var(--hivis)}
 .itx{flex:1;min-width:0;font-size:16px;padding-top:4px}.itx .num{color:var(--navy);font-weight:700}
 .item.done .itx .tt{color:var(--muted);text-decoration:line-through}
-.iact{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.iact{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .ia{font:inherit;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--navy);cursor:pointer;position:relative}
 .ia svg{width:18px;height:18px}.ia input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .ia.cam{background:var(--yel);border-color:#e7df7a;color:#3d4a00}.ia.bad{color:var(--warn);background:var(--warn-bg);border-color:#f3c7a8}
@@ -376,7 +376,8 @@ function shrink(file,max,q){return new Promise((res,rej)=>{const r=new FileReade
 
 const SV={cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
  note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>',
- bad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>'};
+ bad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>',
+ gal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></svg>'};
 async function uploadMany(files,k,kind){
   files=files.filter(f=>/^image\//.test(f.type)||!f.type);if(!files.length)return;
   const b=document.getElementById('busy'),sp=b.querySelector('span');b.hidden=false;let ok=0;
@@ -431,7 +432,8 @@ function task(){
   const form=k=>openForm&&openForm.split('|')[1]===k?`<div class="iform"><textarea id="ftext" placeholder="${fBad?'מה הבעיה? (חסר חומר, אין גישה, צריך החלטה…)':fEdit?'נוסח הסעיף':'כתוב הערה…'}">${fEdit?esc((items.find(i=>i.id===k)||{}).text):''}</textarea>
     <div class="row"><button class="btn" data-cancel style="flex:0 0 auto">ביטול</button><button class="btn ${fBad?'warnb':'primary'}" data-send>${fBad?'שלח בעיה למנהל':fEdit?'שמור את הסעיף':'שמור הערה'}</button></div></div>`:'';
   const acts=k=>live?`<div class="iact">
-    <label class="ia cam">${SV.cam}תמונות<input type="file" accept="image/\x2a" multiple data-up="${esc(k)}"></label>
+    <label class="ia cam">${SV.cam}צלם<input type="file" accept="image/\x2a" capture="environment" data-up="${esc(k)}"></label>
+    <label class="ia cam">${SV.gal}גלריה<input type="file" accept="image/\x2a" multiple data-up="${esc(k)}"></label>
     <button class="ia" data-f="note|${esc(k)}" aria-pressed="${openForm==='note|'+k}">${SV.note}הערה</button>
     <button class="ia bad" data-f="bad|${esc(k)}" aria-pressed="${openForm==='bad|'+k}">${SV.bad}בעיה</button></div>${form(k)}`:'';
   const itemCard=i=>{const bad=nOf(i.id).some(n=>n.type==='בעיה')&&t.status==='תקועה'&&t.issue.indexOf('סעיף '+i.n+' ')===0;
@@ -463,7 +465,7 @@ function task(){
    ${mgr&&live?'<div class="row"><label class="f">סעיף נוסף<input type="text" id="ni"></label><button class="btn" id="ni-b">הוסף</button></div>':''}
   </div>
   <div class="panel"><h2>תמונות והערות כלליות למשימה</h2>
-   ${live?`<div class="bigact"><label class="ia cam" style="min-height:52px">${SV.cam}תמונות התחלה<input type="file" accept="image/\x2a" multiple data-up="" data-k="לפני"></label><label class="ia cam" style="min-height:52px">${SV.cam}תמונות סיום<input type="file" accept="image/\x2a" multiple data-up="" data-k="אחרי"></label></div>`:''}
+   ${live?`<div class="bigact"><label class="ia cam" style="min-height:52px">${SV.cam}צלם התחלה<input type="file" accept="image/\x2a" capture="environment" data-up="" data-k="לפני"></label><label class="ia cam" style="min-height:52px">${SV.gal}התחלה מהגלריה<input type="file" accept="image/\x2a" multiple data-up="" data-k="לפני"></label><label class="ia cam" style="min-height:52px">${SV.cam}צלם סיום<input type="file" accept="image/\x2a" capture="environment" data-up="" data-k="אחרי"></label><label class="ia cam" style="min-height:52px">${SV.gal}סיום מהגלריה<input type="file" accept="image/\x2a" multiple data-up="" data-k="אחרי"></label></div>`:''}
    ${thumbs(gen)}${noteList(nOf(''))}
    ${live?`<div class="iact" style="grid-template-columns:1fr 1fr"><button class="ia" data-f="note|" aria-pressed="${openForm==='note|'}">${SV.note}הערה כללית</button><button class="ia bad" data-f="bad|" aria-pressed="${openForm==='bad|'}">${SV.bad}בעיה כללית</button></div>${form('')}`:''}
    ${!gen.length&&!nOf('').length&&!live?'<div class="sub">אין תמונות או הערות</div>':''}
