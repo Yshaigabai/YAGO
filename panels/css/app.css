@@ -341,3 +341,24 @@ table.edit td[data-l="פעיל"]{text-align:center}
 .grid303 td.gray{background:#c9cfcc}
 .pgbreak{height:18px}
 @media print{.pgbreak{page-break-after:always;height:0}.report.t303{font-size:11px}}
+
+/* תיקון: רקע האנרגיה הוסתר מאחורי רקע הדף; עיצוב מלא גם בנייד */
+.auth-bg{z-index:0}
+.auth2{position:relative;z-index:1}
+.hero2{position:relative}
+.hero2::before{content:"";position:absolute;left:50%;top:50%;width:min(420px,96vw);height:min(260px,60vw);transform:translate(-50%,-46%);
+  background:radial-gradient(closest-side,rgba(123,220,79,.30),rgba(123,220,79,0));z-index:-1;animation:pulse2 5s ease-in-out infinite}
+@keyframes pulse2{50%{opacity:.55;transform:translate(-50%,-46%) scale(1.06)}}
+.auth-bg .ln{stroke-width:2.6}
+@media (max-width:600px){
+  .auth2{justify-content:center;min-height:100svh;padding:12px 6px 18px}
+  .hero2{padding-top:6px}
+  .hero2 .lg{width:min(260px,72vw)}
+  .auth-bg svg{opacity:1}
+  .auth-bg .ln{stroke-width:3}
+  .auth-bg{background:radial-gradient(500px 340px at 80% -6%,#e3f8d6 0,transparent 65%),radial-gradient(520px 360px at -10% 105%,#d6efe4 0,transparent 60%),linear-gradient(180deg,#f7fbf6,#eef6f1)}
+  .t2{font-size:1.5rem}
+  .choice{padding:18px 16px}
+}
+.install{background:linear-gradient(135deg,#f2fbec,#eef6f2)}
+@media (max-width:600px){.auth-bg svg{opacity:.75}}

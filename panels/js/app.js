@@ -200,9 +200,9 @@
   const LOGO = () => `<img class="lg" src="${esc(C.COMPANY.logo || 'icons/logo.png')}" alt="YAGO — ${esc(C.COMPANY.name)}" width="320" height="133">`;
   const ENERGY_BG = `<div class="auth-bg" aria-hidden="true"><svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
       <defs><linearGradient id="eg" x1="0" x2="1"><stop offset="0" stop-color="#44c01f" stop-opacity="0"/><stop offset=".5" stop-color="#44c01f"/><stop offset="1" stop-color="#0f4c3a" stop-opacity="0"/></linearGradient></defs>
-      <path class="ln l1" d="M-20 120 H120 V220 H260 V160 H420"/><path class="ln l2" d="M-20 520 H80 V430 H220 V560 H420"/>
-      <path class="ln l3" d="M-20 700 H160 V640 H300 V720 H420"/><path class="ln l4" d="M60 -20 V80 H340 V300"/>
-      <circle class="nd" cx="120" cy="220" r="4"/><circle class="nd" cx="260" cy="160" r="4"/><circle class="nd" cx="220" cy="560" r="4"/><circle class="nd" cx="340" cy="300" r="4"/>
+      <path class="ln l1" d="M-20 60 H40 V260 H70 V420"/><path class="ln l2" d="M420 120 H360 V330 H335 V520"/>
+      <path class="ln l3" d="M-20 640 H55 V760 H140 V820"/><path class="ln l4" d="M420 600 H350 V700 H300 V820"/>
+      <circle class="nd" cx="40" cy="260" r="4"/><circle class="nd" cx="360" cy="330" r="4"/><circle class="nd" cx="55" cy="760" r="4"/><circle class="nd" cx="350" cy="700" r="4"/>
     </svg></div>`;
   function authPage(inner, cls) {
     return `${ENERGY_BG}<div class="auth2 ${cls || ''}"><div class="hero2">${LOGO()}</div>${inner}
