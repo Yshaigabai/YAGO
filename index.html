@@ -190,6 +190,19 @@ h1{font-size:24px;letter-spacing:-.2px}
 .more{position:fixed;inset:auto 12px calc(80px + env(safe-area-inset-bottom)) 12px;z-index:45;background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;gap:8px;align-items:center;box-shadow:0 6px 24px rgba(0,40,0,.16)}
 .more .sub{flex:1}
 :focus-visible{outline:3px solid var(--hivis);outline-offset:2px}
+.camv{position:fixed;inset:0;z-index:70;background:#000;display:flex}
+.camv video{width:100%;height:100%;object-fit:cover}
+.camv.fl::after{content:'';position:absolute;inset:0;background:#fff;opacity:.7;pointer-events:none}
+.camtop{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 12px) 14px 12px;background:linear-gradient(rgba(0,0,0,.55),transparent)}
+.cbtn{width:46px;height:46px;border-radius:50%;border:0;background:rgba(0,0,0,.5);color:#fff;font-size:20px;font-weight:700}
+.cc{color:#fff;background:rgba(0,0,0,.5);padding:7px 14px;border-radius:20px;font-weight:700;font-size:14px}
+.cambar{position:absolute;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:18px 20px calc(env(safe-area-inset-bottom) + 22px);background:linear-gradient(transparent,rgba(0,0,0,.65))}
+.shut{width:78px;height:78px;border-radius:50%;border:5px solid #fff;background:var(--yel);box-shadow:0 0 0 3px rgba(0,0,0,.3)}
+.shut:active{transform:scale(.9)}
+.cth{width:96px;height:58px;display:flex;align-items:center}.cth img{width:58px;height:58px;object-fit:cover;border-radius:10px;border:2px solid #fff}
+.cdone{width:96px;height:48px;border-radius:14px;border:0;background:#fff;color:var(--navy);font:inherit;font-size:14px;font-weight:800}.cdone:disabled{opacity:.45}
+.more.rep{flex-wrap:wrap}.more.rep .sub{flex:1 0 100%}.more.rep .btn{flex:1 1 auto;text-decoration:none;text-align:center}
+.repbox{margin-top:10px;display:flex;flex-direction:column;gap:8px}
 </style>
 </head>
 <body>
@@ -392,11 +405,58 @@ async function uploadMany(files,k,kind){
 function showMore(k,kind){
   const old=document.querySelector('.more');if(old)old.remove();
   const el=document.createElement('div');el.className='more';
-  el.innerHTML=`<span class="sub">להוסיף עוד תמונות?</span><label class="btn primary" style="position:relative">צלם עוד<input type="file" accept="image/\x2a" capture="environment" style="position:absolute;inset:0;opacity:0"></label><button class="btn">סיימתי</button>`;
+  el.innerHTML=`<span class="sub">להוסיף עוד תמונות?</span><button class="btn primary" data-c>צלם עוד</button><button class="btn" data-x>סיימתי</button>`;
   document.body.appendChild(el);
-  el.querySelector('button').onclick=()=>el.remove();
-  el.querySelector('input').onchange=e=>{const f=[...e.target.files];el.remove();uploadMany(f,k,kind)};
+  el.querySelector('[data-x]').onclick=()=>el.remove();
+  el.querySelector('[data-c]').onclick=()=>{el.remove();openCam(k,kind)};
   clearTimeout(showMore.t);showMore.t=setTimeout(()=>el.remove(),20000);
+}
+function pickCapture(k,kind){
+  const i=document.createElement('input');i.type='file';i.accept='image/\x2a';i.setAttribute('capture','environment');
+  i.style.cssText='position:fixed;left:-999px;opacity:0';document.body.appendChild(i);
+  i.onchange=()=>{const f=[...i.files];i.remove();uploadMany(f,k,kind)};i.click();
+}
+async function openCam(k,kind){
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia))return pickCapture(k,kind);
+  const el=document.createElement('div');el.className='camv';
+  el.innerHTML=`<video playsinline autoplay muted></video>
+   <div class="camtop"><button class="cbtn" data-x aria-label="ביטול">✕</button><span class="cc">מצלמה</span><button class="cbtn" data-f aria-label="החלפת מצלמה">⟲</button></div>
+   <div class="cambar"><div class="cth"></div><button class="shut" aria-label="צלם"></button><button class="cdone" data-d disabled>סיימתי</button></div>`;
+  document.body.appendChild(el);
+  const v=el.querySelector('video'),cc=el.querySelector('.cc'),th=el.querySelector('.cth'),dn=el.querySelector('[data-d]');
+  let stream=null,facing='environment';const shots=[];
+  const stop=()=>{if(stream)stream.getTracks().forEach(x=>x.stop());stream=null};
+  const start=async()=>{stop();stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1440}}});v.srcObject=stream;try{await v.play()}catch(e){}};
+  try{await start()}catch(e){stop();el.remove();toast('אין הרשאה למצלמה באפליקציה – נפתחת מצלמת הטלפון');return pickCapture(k,kind)}
+  const upd=()=>{cc.textContent=shots.length?`${shots.length} תמונות`:'מצלמה';dn.disabled=!shots.length;dn.textContent=shots.length?`סיימתי (${shots.length})`:'סיימתי'};
+  el.querySelector('.shut').onclick=()=>{
+    const w=v.videoWidth,h=v.videoHeight;if(!w||!h)return;
+    const s=Math.min(1,1600/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);
+    c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    el.classList.add('fl');setTimeout(()=>el.classList.remove('fl'),120);if(navigator.vibrate)navigator.vibrate(30);
+    th.innerHTML=`<img src="${c.toDataURL('image/jpeg',.5)}" alt="">`;
+    c.toBlob(b=>{if(b){shots.push(new File([b],'cam_'+Date.now()+'.jpg',{type:'image/jpeg'}));upd()}},'image/jpeg',.85);
+  };
+  el.querySelector('[data-f]').onclick=async()=>{facing=facing==='environment'?'user':'environment';try{await start()}catch(e){toast('לא ניתן להחליף מצלמה')}};
+  const x=el.querySelector('[data-x]');
+  x.onclick=()=>{if(shots.length&&!x.dataset.sure){x.dataset.sure='1';cc.textContent=`לבטל ${shots.length} תמונות? לחץ ✕ שוב`;return}stop();el.remove()};
+  dn.onclick=()=>{stop();el.remove();uploadMany(shots.slice(),k,kind)};
+}
+async function makeRep(id){
+  const sp=document.querySelector('#busy span');sp.textContent='מפיק דוח PDF… זה יכול לקחת עד דקה';let r;
+  try{r=await act('makeReport',id)}catch(e){return false}finally{sp.textContent='שומר…'}
+  D=r.data;
+  const bin=atob(r.pdf),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const file=new File([u],r.name,{type:'application/pdf'});
+  const old=document.querySelector('.more');if(old)old.remove();
+  const el=document.createElement('div');el.className='more rep';
+  let share=false;try{share=!!(navigator.canShare&&navigator.canShare({files:[file]}))}catch(e){}
+  el.innerHTML=`<span class="sub">הדוח מוכן ונשמר בתיקיית האתר בדרייב</span>${share?'<button class="btn primary" data-s>שליחה ללקוח</button>':''}<button class="btn ${share?'':'primary'}" data-d>הורדה</button><a class="btn" href="${esc(r.url)}" target="_blank" rel="noopener">דרייב</a><button class="btn" data-x aria-label="סגירה">✕</button>`;
+  document.body.appendChild(el);
+  el.querySelector('[data-x]').onclick=()=>el.remove();
+  if(share)el.querySelector('[data-s]').onclick=()=>navigator.share({files:[file],title:r.name}).catch(()=>{});
+  el.querySelector('[data-d]').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=r.name;document.body.appendChild(a);a.click();a.remove()};
+  return true;
 }
 function lightbox(list,idx){
   if(!Array.isArray(list)){list=[list];idx=0}if(idx<0)idx=0;
@@ -432,7 +492,7 @@ function task(){
   const form=k=>openForm&&openForm.split('|')[1]===k?`<div class="iform"><textarea id="ftext" placeholder="${fBad?'מה הבעיה? (חסר חומר, אין גישה, צריך החלטה…)':fEdit?'נוסח הסעיף':'כתוב הערה…'}">${fEdit?esc((items.find(i=>i.id===k)||{}).text):''}</textarea>
     <div class="row"><button class="btn" data-cancel style="flex:0 0 auto">ביטול</button><button class="btn ${fBad?'warnb':'primary'}" data-send>${fBad?'שלח בעיה למנהל':fEdit?'שמור את הסעיף':'שמור הערה'}</button></div></div>`:'';
   const acts=k=>live?`<div class="iact">
-    <label class="ia cam">${SV.cam}צלם<input type="file" accept="image/\x2a" capture="environment" data-up="${esc(k)}"></label>
+    <button type="button" class="ia cam" data-cam="${esc(k)}" data-k="">${SV.cam}צלם</button>
     <label class="ia cam">${SV.gal}גלריה<input type="file" accept="image/\x2a" multiple data-up="${esc(k)}"></label>
     <button class="ia" data-f="note|${esc(k)}" aria-pressed="${openForm==='note|'+k}">${SV.note}הערה</button>
     <button class="ia bad" data-f="bad|${esc(k)}" aria-pressed="${openForm==='bad|'+k}">${SV.bad}בעיה</button></div>${form(k)}`:'';
@@ -451,7 +511,7 @@ function task(){
    <div style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between"><h1>${esc(t.title)}</h1><span class="pill ${pc}">${esc(t.status)}</span></div>
    <div class="kv"><div><span>לקוח</span><b>${esc(t.client)}</b></div><div><span>אתר</span><b>${esc(t.site)}</b></div>${t.address?`<div><span>כתובת</span><b>${esc(t.address)}</b></div>`:''}<div><span>תאריך</span><b>${fmt(t.date)}</b></div><div><span>צוות</span><b>${t.workers.map(w=>esc(uname(w))).join(', ')}</b></div>${t.started?`<div><span>התחלה</span><b>${t.started}</b></div>`:''}${t.finished?`<div><span>סיום</span><b>${t.finished}</b></div>`:''}</div>
    ${t.desc?`<div>${esc(t.desc)}</div>`:''}
-   <div class="linkrow">${t.address?`<a class="lnk" href="https://waze.com/ul?q=${encodeURIComponent(t.address)}" target="_blank" rel="noopener">ניווט ב-Waze</a>`:''}${t.docs?`<a class="lnk" href="${esc(t.docs)}" target="_blank" rel="noopener">מסמכי האתר</a>`:(mgr?'<button class="lnk" id="mkdocs">יצירת תיקיית מסמכים לאתר</button>':'')}${t.receipt?`<a class="lnk" href="${esc(t.receipt)}" target="_blank" rel="noopener">קבלת העבודה החתומה (PDF)</a>`:''}</div>
+   <div class="linkrow">${t.address?`<a class="lnk" href="https://waze.com/ul?q=${encodeURIComponent(t.address)}" target="_blank" rel="noopener">ניווט ב-Waze</a>`:''}${t.docs?`<a class="lnk" href="${esc(t.docs)}" target="_blank" rel="noopener">מסמכי האתר</a>`:(mgr?'<button class="lnk" id="mkdocs">יצירת תיקיית מסמכים לאתר</button>':'')}${t.receipt?`<a class="lnk" href="${esc(t.receipt)}" target="_blank" rel="noopener">קבלת העבודה החתומה (PDF)</a>`:''}${t.report?`<a class="lnk" href="${esc(t.report)}" target="_blank" rel="noopener">דוח ביצוע ללקוח (PDF)</a>`:''}</div>
    ${t.status==='תקועה'?`<div class="alert">⚠ בעיה פתוחה: ${esc(t.issue)}</div>`:''}
    ${t.status==='ממתינה'?'<button class="btn go wide" id="start">▶ התחל עבודה</button>':''}
    ${mgr&&t.status==='תקועה'?'<button class="btn primary" id="resolve">הבעיה טופלה, להמשיך עבודה</button>':''}
@@ -465,7 +525,7 @@ function task(){
    ${mgr&&live?'<div class="row"><label class="f">סעיף נוסף<input type="text" id="ni"></label><button class="btn" id="ni-b">הוסף</button></div>':''}
   </div>
   <div class="panel"><h2>תמונות והערות כלליות למשימה</h2>
-   ${live?`<div class="bigact"><label class="ia cam" style="min-height:52px">${SV.cam}צלם התחלה<input type="file" accept="image/\x2a" capture="environment" data-up="" data-k="לפני"></label><label class="ia cam" style="min-height:52px">${SV.gal}התחלה מהגלריה<input type="file" accept="image/\x2a" multiple data-up="" data-k="לפני"></label><label class="ia cam" style="min-height:52px">${SV.cam}צלם סיום<input type="file" accept="image/\x2a" capture="environment" data-up="" data-k="אחרי"></label><label class="ia cam" style="min-height:52px">${SV.gal}סיום מהגלריה<input type="file" accept="image/\x2a" multiple data-up="" data-k="אחרי"></label></div>`:''}
+   ${live?`<div class="bigact"><button type="button" class="ia cam" style="min-height:52px" data-cam="" data-k="לפני">${SV.cam}צלם התחלה</button><label class="ia cam" style="min-height:52px">${SV.gal}התחלה מהגלריה<input type="file" accept="image/\x2a" multiple data-up="" data-k="לפני"></label><button type="button" class="ia cam" style="min-height:52px" data-cam="" data-k="אחרי">${SV.cam}צלם סיום</button><label class="ia cam" style="min-height:52px">${SV.gal}סיום מהגלריה<input type="file" accept="image/\x2a" multiple data-up="" data-k="אחרי"></label></div>`:''}
    ${thumbs(gen)}${noteList(nOf(''))}
    ${live?`<div class="iact" style="grid-template-columns:1fr 1fr"><button class="ia" data-f="note|" aria-pressed="${openForm==='note|'}">${SV.note}הערה כללית</button><button class="ia bad" data-f="bad|" aria-pressed="${openForm==='bad|'}">${SV.bad}בעיה כללית</button></div>${form('')}`:''}
    ${!gen.length&&!nOf('').length&&!live?'<div class="sub">אין תמונות או הערות</div>':''}
@@ -478,7 +538,7 @@ function task(){
    ${live?'<div class="row"><label class="f">חומר<input type="text" id="mn"></label><label class="f" style="max-width:90px">כמות<input type="text" id="mq" inputmode="decimal"></label><label class="f" style="max-width:90px">יחידה<select id="mu"><option>מ\'</option><option>יח\'</option><option>ק"ג</option><option>אחר</option></select></label><button class="btn" id="m-b">הוסף</button></div>':''}
   </details>
   ${live&&working?`<div class="panel" style="background:var(--yel);border-color:#e7df7a"><h2>סיום העבודה</h2><div class="sub">הלקוח עובר על סיכום העבודה וחותם על קבלתה. נשמר PDF חתום בדרייב.</div><button class="btn okb wide" id="to-accept">✓ סיום משימה וחתימת לקוח</button></div>`:''}
-  ${t.signer?`<div class="panel"><h2>העבודה התקבלה ונחתמה</h2><div>${esc(t.signer)}${t.signerRole?' · '+esc(t.signerRole):''}${t.signerPhone?' · '+esc(t.signerPhone):''}</div>${t.clientNotes?`<div class="sub">הערות הלקוח: ${esc(t.clientNotes)}</div>`:''}${t.sig?`<img class="sig" src="${esc(t.sig)}" alt="חתימה">`:''}${t.receipt?`<a class="lnk" href="${esc(t.receipt)}" target="_blank" rel="noopener">פתיחת קבלת העבודה (PDF)</a>`:''}</div>`:''}
+  ${t.signer?`<div class="panel"><h2>העבודה התקבלה ונחתמה</h2><div>${esc(t.signer)}${t.signerRole?' · '+esc(t.signerRole):''}${t.signerPhone?' · '+esc(t.signerPhone):''}</div>${t.clientNotes?`<div class="sub">הערות הלקוח: ${esc(t.clientNotes)}</div>`:''}${t.sig?`<img class="sig" src="${esc(t.sig)}" alt="חתימה">`:''}${t.receipt?`<a class="lnk" href="${esc(t.receipt)}" target="_blank" rel="noopener">פתיחת קבלת העבודה (PDF)</a>`:''}<div class="repbox">${t.report?`<a class="lnk" href="${esc(t.report)}" target="_blank" rel="noopener">פתיחת דוח הביצוע ללקוח (PDF)</a>`:''}<button class="btn primary" id="mkrep">${t.report?'הפקת דוח PDF מחדש':'הפקת דוח PDF ללקוח'}</button><div class="sub">הדוח כולל את כל הסעיפים, ההערות והבעיות שנמצאו, תמונות של כל סעיף, תמונות התחלה וסיום וחתימת הלקוח. הוא נשמר גם בתיקיית האתר בדרייב.</div></div></div>`:''}
   <details class="panel"><summary>יומן פעילות (${log.length})</summary><ul class="log">${log.map(e=>`<li>${esc(e.at)} · <b>${esc(e.who)}</b> · ${esc(e.text)}</li>`).join('')||'<li>אין פעילות</li>'}</ul></details>`;
 
   const $=id=>document.getElementById(id), id=t.id;
@@ -501,6 +561,8 @@ function task(){
   app.querySelectorAll('[data-send]').forEach(b=>b.onclick=async()=>{const v=$('ftext').value.trim();if(!v){toast('כתוב משהו קודם');return}
     const [mode,k]=openForm.split('|');try{if(mode==='edit'){await run('editItem',k,v);toast('הסעיף עודכן')}else if(mode==='bad'){await run('reportIssue',v,k);toast('הבעיה נשלחה למנהל')}else{await run('addNote',k,v);toast('ההערה נשמרה')}openForm='';render()}catch(e){}});
   app.querySelectorAll('[data-up]').forEach(inp=>inp.onchange=()=>uploadMany([...inp.files],inp.dataset.up,inp.dataset.k||''));
+  app.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>openCam(b.dataset.cam,b.dataset.k||''));
+  if($('mkrep'))$('mkrep').onclick=async()=>{if(await makeRep(t.id))render()};
   if($('hh-b'))$('hh-b').onclick=()=>{const h=+$('hh').value;if(h>0)run('addHours',h)};
   if($('m-b'))$('m-b').onclick=()=>{const n=$('mn').value.trim();if(n)run('addMaterial',n,$('mq').value.trim(),$('mu').value)};
   if($('to-accept'))$('to-accept').onclick=()=>{view='accept';render();window.scrollTo(0,0)};
@@ -566,7 +628,8 @@ function accept(){
     $('fin').disabled=true;
     try{D=await act('finishTask',t.id,{name,role:$('ac-role').value.trim(),phone:$('ac-phone').value.trim(),notes:$('ac-notes').value.trim(),sig:c.toDataURL('image/png')});}catch(e){$('fin').disabled=false;return}
     B=await call('getBoot');
-    app.innerHTML=`<div class="panel"><h1>העבודה נמסרה ונחתמה</h1><div class="okbox">תודה, ${esc(name)}. קבלת העבודה נשמרה.</div>${D.task.receipt?`<a class="lnk" href="${esc(D.task.receipt)}" target="_blank" rel="noopener">פתיחת קבלת העבודה (PDF)</a>`:'<div class="sub">המשימה נסגרה. קובץ ה-PDF לא נוצר, המנהל יראה זאת ביומן.</div>'}<button class="btn primary" id="home">חזרה למשימות</button></div>`;
+    app.innerHTML=`<div class="panel"><h1>העבודה נמסרה ונחתמה</h1><div class="okbox">תודה, ${esc(name)}. קבלת העבודה נשמרה.</div>${D.task.receipt?`<a class="lnk" href="${esc(D.task.receipt)}" target="_blank" rel="noopener">פתיחת קבלת העבודה (PDF)</a>`:'<div class="sub">המשימה נסגרה. קובץ ה-PDF לא נוצר, המנהל יראה זאת ביומן.</div>'}<button class="btn primary" id="rep2">הפקת דוח PDF ללקוח</button><div class="sub">הדוח כולל את כל ההערות והבעיות שנמצאו, תמונות לכל סעיף, תמונות התחלה וסיום וחתימה.</div><button class="btn" id="home">חזרה למשימות</button></div>`;
+    $('rep2').onclick=()=>makeRep(t.id);
     $('home').onclick=()=>go('home');window.scrollTo(0,0)};
 }
 
