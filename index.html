@@ -157,6 +157,38 @@ details.panel>summary::after{content:"▾";color:var(--navy)}details[open].panel
 @keyframes flash{0%,100%{box-shadow:0 0 0 0 rgba(194,65,12,.0);border-color:var(--warn)}50%{box-shadow:0 0 0 6px rgba(194,65,12,.25);border-color:var(--warn)}}
 .card.st-issue{animation:flash 1.4s ease-in-out infinite;border-color:var(--warn);background:#fffaf6}
 @media (prefers-reduced-motion:reduce){.card.st-issue{animation:none}}
+
+body{background:#fff}
+main{gap:16px;padding-block:18px 110px}
+h1{font-size:24px;letter-spacing:-.2px}
+.panel{border-color:#e8eee4;border-radius:18px;box-shadow:none;padding:18px}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stat{border:0;border-radius:16px;padding:14px;gap:4px;background:#f5f8f2}
+.stat b{font-size:28px}.stat span{font-size:14px}
+.stat.s-run{background:#eef6ea}.stat.s-run b{color:var(--navy)}
+.stat.s-warn{background:#fff3ea}.stat.s-warn b,.stat.s-warn span{color:var(--warn)}
+.stat.s-ok{background:#f3f6f8}.stat[aria-pressed="true"]{outline:2px solid var(--navy)}
+.card{grid-template-columns:1fr auto;border-color:#e8eee4;box-shadow:none;border-radius:18px;padding:14px 16px}
+.card .stripe{display:none}.card .t{font-size:17px}
+.mini{height:6px;border:0;background:#eef1ec;margin-top:10px;border-radius:99px}.mini i{background:var(--navy);border-radius:99px}
+.chip{border-color:#e3e9df;background:#fff;padding:7px 14px}
+.chip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.hello{display:flex;flex-direction:column;gap:2px}.hello .sub{font-size:15px}
+.item{border-color:#e8eee4;border-radius:16px;padding:14px}
+.ia{min-height:46px;border-radius:14px}
+.login{max-width:400px;margin:10px auto;text-align:center;align-items:stretch}
+.brand-hero{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 0 8px}
+.brand-hero img{height:84px}.brand-hero .co{font-family:var(--fd);font-weight:700;color:var(--navy);font-size:18px}
+.brand-hero .tag{color:var(--muted);font-size:14px}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.gal button{position:relative;aspect-ratio:1;padding:0;border:0;border-radius:12px;overflow:hidden;cursor:pointer;background:var(--field)}
+.gal img{width:100%;height:100%;object-fit:cover;display:block}
+.gal em{position:absolute;inset:auto 0 0;font-style:normal;font-size:11px;font-weight:700;background:rgba(0,40,0,.62);color:#fff;padding:2px 6px;text-align:start}
+.galday{font-size:13px;color:var(--muted);margin:6px 0 2px}
+.lb .nav{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;padding:0;font-size:22px;background:rgba(255,255,255,.9)}
+.lb .nav.p{right:10px}.lb .nav.n{left:10px}
+.more{position:fixed;inset:auto 12px calc(80px + env(safe-area-inset-bottom)) 12px;z-index:45;background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;gap:8px;align-items:center;box-shadow:0 6px 24px rgba(0,40,0,.16)}
+.more .sub{flex:1}
 :focus-visible{outline:3px solid var(--hivis);outline-offset:2px}
 </style>
 </head>
@@ -211,7 +243,7 @@ function showLogin(msg,extra){
   B=null;view='home';
   document.getElementById('whoami').textContent='';document.getElementById('tabs').hidden=true;document.getElementById('logout').hidden=true;
   app.innerHTML=`${extra||''}<form class="panel login" id="lf">
-   <h1>כניסה לאפליקציה</h1>
+   <div class="brand-hero"><img alt="YAGO" src="${(document.querySelector('#logo img')||{}).src||''}"><div class="co">יאגו הנדסת חשמל</div><div class="tag">אפליקציית משימות שטח</div></div>
    <div class="sub">הקלד את מספר הטלפון ואת הקוד שקיבלת מהמנהל.</div>
    ${msg?`<div class="sub" style="color:var(--warn)">${esc(msg)}</div>`:''}
    <label class="f">מספר טלפון<input type="tel" id="l-tel" inputmode="tel" autocomplete="tel" placeholder="050-0000000" required></label>
@@ -262,6 +294,7 @@ function tabs(){
   nav.innerHTML=t.map(([v,l,i])=>`<button data-v="${v}" ${view===v||((view==='task'||view==='accept'||view==='edit')&&v==='home')?'aria-current="page"':''}>${ICON[i]}${l}</button>`).join('');
   nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.v==='home')reload().catch(()=>{});go(b.dataset.v)});
 }
+const hello=()=>{const h=new Date().getHours();return h<5?'לילה טוב':h<12?'בוקר טוב':h<17?'צהריים טובים':h<21?'ערב טוב':'לילה טוב'};
 function card(t){
   const [pc,sc]=ST[t.status]||['',''],p=t.total?Math.round(t.done/t.total*100):0;
   return `<li><button class="card ${sc}" data-id="${esc(t.id)}"><span class="stripe"></span>
@@ -280,7 +313,7 @@ function mgrHome(){
   if(filter!=='all')list=list.filter(t=>t.status===filter);else list=list.filter(t=>t.status!=='הושלמה');
   if(wfilter!=='all')list=list.filter(t=>t.workers.includes(wfilter));
   const wk=B.users.filter(u=>u.role==='wrk');
-  app.innerHTML=`<div><h1>לוח בקרה</h1><div class="sub">${fmt(today())} · ${B.tasks.filter(t=>t.status!=='הושלמה').length} משימות פתוחות</div></div>
+  app.innerHTML=`<div class="hello"><h1>${hello()}, ${esc(B.me.name)}</h1><div class="sub">${fmt(today())} · ${B.tasks.filter(t=>t.status!=='הושלמה').length} משימות פתוחות</div></div>
   ${(()=>{const st=B.tasks.filter(t=>t.status==='תקועה');return st.length?`<div class="banner" role="alert"><h2>⚠ ${st.length===1?'בעיה פתוחה מהשטח':st.length+' בעיות פתוחות מהשטח'} – ממתינות לטיפול</h2>${st.map(t=>`<button data-open="${esc(t.id)}"><b>${esc(t.site)} – ${esc(t.title)}</b>${esc(t.issue)} · ${t.workers.map(w=>esc(uname(w))).join(', ')}</button>`).join('')}</div>`:''})()}
   <div class="stats">
    <button class="stat s-warn" data-f="תקועה" aria-pressed="${filter==='תקועה'}"><b>${c('תקועה')}</b><span>תקועות</span></button>
@@ -334,7 +367,7 @@ function mgrTeam(){
 }
 function wrkHome(done){
   const ts=sortT(B.tasks.filter(t=>done?t.status==='הושלמה':t.status!=='הושלמה'));
-  app.innerHTML=`<div><h1>${done?'משימות שהושלמו':'המשימות שלי'}</h1><div class="sub">${done?'':'היום '+fmt(today())}</div></div>
+  app.innerHTML=`<div class="hello"><h1>${done?'משימות שהושלמו':hello()+', '+esc(B.me.name)}</h1><div class="sub">${done?'':fmt(today())+' · '+ts.length+' משימות פתוחות'}</div></div>
   <ul class="list">${ts.map(card).join('')||`<li class="empty">${done?'עדיין אין משימות שהושלמו':'אין משימות פתוחות. משימה חדשה מהמנהל תופיע כאן.'}</li>`}</ul>`;
   bindCards();
 }
@@ -344,15 +377,45 @@ function shrink(file,max,q){return new Promise((res,rej)=>{const r=new FileReade
 const SV={cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
  note:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H9l-5 4z"/></svg>',
  bad:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>'};
-function lightbox(ph){
-  const t=D&&D.task,canDel=t&&(B.me.role==='mgr'||(ph.by===B.me.name&&t.status!=='הושלמה'));
-  const el=document.createElement('div');el.className='lb';
-  el.innerHTML=`<img alt="תמונה" src="${esc(ph.thumb)}"><div>${esc(ph.by)} · ${esc(ph.at)} · טוען בגודל מלא…</div><span class="lbb">${canDel?'<button class="del">מחיקת התמונה</button>':''}<button class="cls">סגירה</button></span>`;
-  document.body.appendChild(el);const close=()=>el.remove();el.querySelector('.cls').onclick=close;el.onclick=e=>{if(e.target===el)close()};
-  const del=el.querySelector('.del');
-  if(del)del.onclick=async()=>{if(!del.dataset.sure){del.dataset.sure='1';del.textContent='לחץ שוב לאישור המחיקה';return}
-    close();try{D=await act('deletePhoto',ph.id);B=await call('getBoot');render();toast('התמונה נמחקה')}catch(e){}};
-  call('getPhoto',ph.id).then(u=>{if(u){el.querySelector('img').src=u;el.querySelector('div').textContent=ph.by+' · '+ph.at}}).catch(()=>{el.querySelector('div').textContent=ph.by+' · '+ph.at});
+async function uploadMany(files,k,kind){
+  files=files.filter(f=>/^image\//.test(f.type)||!f.type);if(!files.length)return;
+  const b=document.getElementById('busy'),sp=b.querySelector('span');b.hidden=false;let ok=0;
+  try{for(let i=0;i<files.length;i++){sp.textContent=files.length>1?`מעלה תמונה ${i+1} מתוך ${files.length}…`:'מעלה תמונה…';
+      const big=await shrink(files[i],1400),th=await shrink(files[i],320,.6);
+      D=await call('uploadPhoto',D.task.id,k?'סעיף':kind,big,k,th);ok++}}
+  catch(e){toast(String(e.message||e).replace(/^Error: ?/,''))}
+  finally{b.hidden=true;sp.textContent='שומר…'}
+  try{B=await call('getBoot')}catch(e){}
+  render();if(ok){toast(ok>1?`${ok} תמונות נשמרו`:'התמונה נשמרה');showMore(k,kind)}
+}
+function showMore(k,kind){
+  const old=document.querySelector('.more');if(old)old.remove();
+  const el=document.createElement('div');el.className='more';
+  el.innerHTML=`<span class="sub">להוסיף עוד תמונות?</span><label class="btn primary" style="position:relative">צלם עוד<input type="file" accept="image/\x2a" capture="environment" style="position:absolute;inset:0;opacity:0"></label><button class="btn">סיימתי</button>`;
+  document.body.appendChild(el);
+  el.querySelector('button').onclick=()=>el.remove();
+  el.querySelector('input').onchange=e=>{const f=[...e.target.files];el.remove();uploadMany(f,k,kind)};
+  clearTimeout(showMore.t);showMore.t=setTimeout(()=>el.remove(),20000);
+}
+function lightbox(list,idx){
+  if(!Array.isArray(list)){list=[list];idx=0}if(idx<0)idx=0;
+  const t=D&&D.task,el=document.createElement('div');el.className='lb';document.body.appendChild(el);
+  const close=()=>{el.remove();document.removeEventListener('keydown',key)};
+  const key=e=>{if(e.key==='Escape')close();if(e.key==='ArrowLeft')go(1);if(e.key==='ArrowRight')go(-1)};document.addEventListener('keydown',key);
+  let x0=null;el.addEventListener('touchstart',e=>{x0=e.touches[0].clientX},{passive:true});
+  el.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>50)go(dx>0?1:-1);x0=null});
+  const go=d=>{if(list.length<2)return;idx=(idx+d+list.length)%list.length;show()};
+  const show=()=>{const ph=list[idx],canDel=t&&(B.me.role==='mgr'||(ph.by===B.me.name&&t.status!=='הושלמה'));
+    el.innerHTML=`<img alt="תמונה" src="${esc(ph.thumb)}"><div>${esc(ph.by)} · ${esc(ph.at)}${list.length>1?' · '+(idx+1)+'/'+list.length:''}</div>
+    ${list.length>1?'<button class="nav p" aria-label="הקודמת">›</button><button class="nav n" aria-label="הבאה">‹</button>':''}
+    <span class="lbb">${canDel?'<button class="del">מחיקת התמונה</button>':''}<button class="cls">סגירה</button></span>`;
+    el.querySelector('.cls').onclick=close;el.onclick=e=>{if(e.target===el)close()};
+    const p=el.querySelector('.nav.p'),n=el.querySelector('.nav.n');if(p)p.onclick=()=>go(-1);if(n)n.onclick=()=>go(1);
+    const del=el.querySelector('.del');
+    if(del)del.onclick=async()=>{if(!del.dataset.sure){del.dataset.sure='1';del.textContent='לחץ שוב לאישור המחיקה';return}
+      close();try{D=await act('deletePhoto',ph.id);B=await call('getBoot');render();toast('התמונה נמחקה')}catch(e){}};
+    const cur=ph;call('getPhoto',ph.id).then(u=>{if(u&&list[idx]===cur){const im=el.querySelector('img');if(im)im.src=u}}).catch(()=>{});
+  };show();
 }
 function task(){
   const {task:t,items,photos,notes=[],hours,mats,log}=D, mgr=B.me.role==='mgr', [pc]=ST[t.status]||[''];
@@ -368,7 +431,7 @@ function task(){
   const form=k=>openForm&&openForm.split('|')[1]===k?`<div class="iform"><textarea id="ftext" placeholder="${fBad?'מה הבעיה? (חסר חומר, אין גישה, צריך החלטה…)':fEdit?'נוסח הסעיף':'כתוב הערה…'}">${fEdit?esc((items.find(i=>i.id===k)||{}).text):''}</textarea>
     <div class="row"><button class="btn" data-cancel style="flex:0 0 auto">ביטול</button><button class="btn ${fBad?'warnb':'primary'}" data-send>${fBad?'שלח בעיה למנהל':fEdit?'שמור את הסעיף':'שמור הערה'}</button></div></div>`:'';
   const acts=k=>live?`<div class="iact">
-    <label class="ia cam">${SV.cam}צילום<input type="file" accept="image/\x2a" capture="environment" data-up="${esc(k)}"></label>
+    <label class="ia cam">${SV.cam}תמונות<input type="file" accept="image/\x2a" multiple data-up="${esc(k)}"></label>
     <button class="ia" data-f="note|${esc(k)}" aria-pressed="${openForm==='note|'+k}">${SV.note}הערה</button>
     <button class="ia bad" data-f="bad|${esc(k)}" aria-pressed="${openForm==='bad|'+k}">${SV.bad}בעיה</button></div>${form(k)}`:'';
   const itemCard=i=>{const bad=nOf(i.id).some(n=>n.type==='בעיה')&&t.status==='תקועה'&&t.issue.indexOf('סעיף '+i.n+' ')===0;
@@ -377,6 +440,10 @@ function task(){
      <div class="itx"><span class="num">${esc(i.n)}.</span> <span class="tt">${esc(i.text)}</span>${i.done?`<span class="who">בוצע · ${esc(i.by)} · ${esc(i.at)}</span>`:''}</div></div>
     ${thumbs(pOf(i.id))}${noteList(nOf(i.id))}${acts(i.id)}</div>`};
   const gen=photos.filter(ph=>!ph.item);
+  const lab=ph=>ph.item?'סעיף '+((items.find(i=>i.id===ph.item)||{}).n||''):ph.kind==='לפני'?'התחלה':ph.kind==='אחרי'?'סיום':ph.kind;
+  const galOrder=()=>photos.slice().reverse();
+  const galHtml=()=>{let out='',day='';galOrder().forEach(ph=>{const d=String(ph.at).split(' ')[0];if(d!==day){if(day)out+='</div>';day=d;out+=`<div class="galday">${esc(d)}</div><div class="gal">`}
+    out+=`<button type="button" data-ph="${esc(ph.id)}"><img src="${esc(ph.thumb)}" alt="" loading="lazy"><em>${esc(lab(ph))}</em></button>`});return out+(day?'</div>':'')};
   app.innerHTML=`<button class="back" id="bk">→ חזרה למשימות</button>
   <div class="panel">
    <div style="display:flex;gap:8px;align-items:flex-start;justify-content:space-between"><h1>${esc(t.title)}</h1><span class="pill ${pc}">${esc(t.status)}</span></div>
@@ -396,11 +463,12 @@ function task(){
    ${mgr&&live?'<div class="row"><label class="f">סעיף נוסף<input type="text" id="ni"></label><button class="btn" id="ni-b">הוסף</button></div>':''}
   </div>
   <div class="panel"><h2>תמונות והערות כלליות למשימה</h2>
-   ${live?`<div class="bigact"><label class="ia cam" style="min-height:52px">${SV.cam}צילום התחלה<input type="file" accept="image/\x2a" capture="environment" data-up="" data-k="לפני"></label><label class="ia cam" style="min-height:52px">${SV.cam}צילום סיום<input type="file" accept="image/\x2a" capture="environment" data-up="" data-k="אחרי"></label></div>`:''}
+   ${live?`<div class="bigact"><label class="ia cam" style="min-height:52px">${SV.cam}תמונות התחלה<input type="file" accept="image/\x2a" multiple data-up="" data-k="לפני"></label><label class="ia cam" style="min-height:52px">${SV.cam}תמונות סיום<input type="file" accept="image/\x2a" multiple data-up="" data-k="אחרי"></label></div>`:''}
    ${thumbs(gen)}${noteList(nOf(''))}
    ${live?`<div class="iact" style="grid-template-columns:1fr 1fr"><button class="ia" data-f="note|" aria-pressed="${openForm==='note|'}">${SV.note}הערה כללית</button><button class="ia bad" data-f="bad|" aria-pressed="${openForm==='bad|'}">${SV.bad}בעיה כללית</button></div>${form('')}`:''}
    ${!gen.length&&!nOf('').length&&!live?'<div class="sub">אין תמונות או הערות</div>':''}
   </div>
+  ${photos.length?`<details class="panel" open><summary>גלריית תמונות (${photos.length})</summary>${galHtml()}</details>`:''}
   <details class="panel" ${hours.length||mats.length?'':''}><summary>שעות וחומרים (${totalH} ש' · ${mats.length} חומרים)</summary>
    <table><thead><tr><th>עובד</th><th>תאריך</th><th>שעות</th></tr></thead><tbody>${hours.map(h=>`<tr><td>${xBtn('hours',h.row,h.who)}${esc(h.who)}</td><td class="n">${esc(h.date)}</td><td class="n">${h.h}</td></tr>`).join('')}<tr><td colspan="2"><b>סה"כ</b></td><td class="n"><b>${totalH}</b></td></tr></tbody></table>
    ${live?'<div class="row"><label class="f">השעות שלי היום<input type="number" id="hh" min="0.5" max="24" step="0.5" inputmode="decimal"></label><button class="btn" id="hh-b">דווח</button></div>':''}
@@ -425,13 +493,12 @@ function task(){
   app.querySelectorAll('[data-delitem]').forEach(b=>b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure='1';b.textContent='למחוק את הסעיף?';b.classList.add('sure');return}
     try{await run('deleteItem',b.dataset.delitem);toast('הסעיף נמחק')}catch(e){}});
   app.querySelectorAll('.tick input').forEach(cb=>cb.onchange=()=>run('toggleItem',cb.dataset.i,cb.checked).catch(()=>{cb.checked=!cb.checked}));
-  app.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>lightbox(photos.find(ph=>ph.id===b.dataset.ph)));
+  app.querySelectorAll('[data-ph]').forEach(b=>b.onclick=()=>{const L=b.closest('.gal')?galOrder():photos;lightbox(L,L.findIndex(ph=>ph.id===b.dataset.ph))});
   app.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{openForm=openForm===b.dataset.f?'':b.dataset.f;render();const tx=$('ftext');if(tx)tx.focus()});
   app.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>{openForm='';render()});
   app.querySelectorAll('[data-send]').forEach(b=>b.onclick=async()=>{const v=$('ftext').value.trim();if(!v){toast('כתוב משהו קודם');return}
     const [mode,k]=openForm.split('|');try{if(mode==='edit'){await run('editItem',k,v);toast('הסעיף עודכן')}else if(mode==='bad'){await run('reportIssue',v,k);toast('הבעיה נשלחה למנהל')}else{await run('addNote',k,v);toast('ההערה נשמרה')}openForm='';render()}catch(e){}});
-  app.querySelectorAll('[data-up]').forEach(inp=>inp.onchange=async()=>{const f=inp.files[0];if(!f)return;
-    try{const big=await shrink(f,1400),th=await shrink(f,320,.6);const k=inp.dataset.up;await run('uploadPhoto',k?'סעיף':inp.dataset.k,big,k,th);toast('התמונה נשמרה')}catch(e){}});
+  app.querySelectorAll('[data-up]').forEach(inp=>inp.onchange=()=>uploadMany([...inp.files],inp.dataset.up,inp.dataset.k||''));
   if($('hh-b'))$('hh-b').onclick=()=>{const h=+$('hh').value;if(h>0)run('addHours',h)};
   if($('m-b'))$('m-b').onclick=()=>{const n=$('mn').value.trim();if(n)run('addMaterial',n,$('mq').value.trim(),$('mu').value)};
   if($('to-accept'))$('to-accept').onclick=()=>{view='accept';render();window.scrollTo(0,0)};
