@@ -631,7 +631,7 @@
     const { project: p } = await API.getProject(id);
     const url = clientURL(p.catalog);
     app.innerHTML = `<div class="row noprint" style="margin-bottom:10px"><a class="btn" href="#/p/${p.id}">→ לפרויקט</a><span class="sp"></span>
-      <button class="btn" id="sh">📲 שליחה ללקוח</button><button class="btn p" onclick="print()">🖨️ הדפסת מדבקה</button></div>
+      <button class="btn" id="sh">📲 שליחה ללקוח</button><button class="btn p" data-print>🖨️ הדפסת מדבקה</button></div>
       <div class="card noprint sm">מדבקה זו מודבקת על דלת הלוח. סריקה פותחת את פורטל הלקוח; הכניסה עם טלפון הלקוח + <b class="mono">${esc(p.catalog.slice(-4))}</b>.<br>קישור: <a href="${esc(url)}" class="mono" style="word-break:break-all">${esc(url)}</a></div>
       <div class="label"><div class="q">${qrSVG(url, 4)}</div><div class="t">
         <div><div style="font-weight:800;color:var(--g);font-size:13px">${esc(C.COMPANY.name)}</div><div class="xs">${esc(C.COMPANY.license_note)}</div></div>
@@ -686,7 +686,7 @@
     const t = (tid && d.tests.find((x) => x.id === tid)) || d.tests.find((x) => x.status === 'completed') || d.tests[0];
     if (!t) { app.innerHTML = `<div class="card empty">אין בדיקה לפרויקט זה. <a href="#/p/${pid}/test">לבדיקת לוח</a></div>`; return; }
     app.innerHTML = `<div class="row noprint" style="margin-bottom:10px"><a class="btn" href="#/p/${pid}/test">→ חזרה</a><span class="sp"></span>
-      <button class="btn" id="up">💾 שמירת הדוח בתיקיית 06_בדיקות</button><button class="btn p" onclick="print()">🖨️ הדפסה / PDF</button></div>${reportHTML(d.project, t, d.remarks.filter((r) => r.test_id === t.id))}`;
+      <button class="btn" id="up">💾 שמירת הדוח בתיקיית 06_בדיקות</button><button class="btn p" data-print>🖨️ הדפסה / PDF</button></div>${reportHTML(d.project, t, d.remarks.filter((r) => r.test_id === t.id))}`;
     app.querySelector('#up').onclick = async () => {
       const html = `<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><title>${esc(d.project.catalog)} דוח בדיקה</title><style>${[...document.styleSheets].map((s) => { try { return [...s.cssRules].map((r) => r.cssText).join('\n'); } catch (e) { return ''; } }).join('\n')}</style></head><body>${app.querySelector('.report').outerHTML}</body></html>`;
       const f = new File([html], `${d.project.catalog}_דוח_בדיקה_${t.test_date || today()}.html`, { type: 'text/html' });
@@ -733,9 +733,9 @@
       <td data-l="תפקיד"><select data-k="role">${ROLE_OPTS(u.role || 'worker')}</select></td>
       <td data-l="קוד"><input type="text" data-k="code" value="${esc(u.code || '')}" inputmode="numeric" maxlength="8" style="width:90px;direction:ltr"></td>
       <td data-l="פעיל"><input type="checkbox" data-k="active" ${u.active !== false ? 'checked' : ''} style="width:22px;height:22px"></td>
-      <td class="row" style="flex-wrap:nowrap"><button class="btn s p" data-a="save">שמירה</button>${u.id && u.id !== S.me.id ? '<button class="btn s d" data-a="del">🗑</button>' : ''}</td></tr>`;
+      <td class="row" style="flex-wrap:nowrap"><button class="btn s p" data-a="save">שמירה</button>${u.id && u.id !== S.me.id ? '<button class="btn s" data-a="rev" title="ניתוק מכל המכשירים">⏏ נתק</button><button class="btn s d" data-a="del">🗑</button>' : ''}</td></tr>`;
     box.innerHTML = `<div class="card"><div class="row"><h2 style="margin:0">👷 עובדים</h2><span class="sp"></span><button class="btn" id="lock">🔒 נעילה</button></div>
-      <p class="sm mut">כל עובד נכנס לאפליקציה עם הטלפון והקוד שמוגדרים כאן. התפקיד קובע מה הוא רואה ומעדכן. עובד לא פעיל מאבד גישה מיד.</p>
+      <p class="sm mut">כל עובד נכנס עם הטלפון והקוד שמוגדרים כאן. התפקיד קובע מה הוא רואה ומעדכן. שינוי קוד, תפקיד או "לא פעיל" — מנתקים את העובד מיד מכל המכשירים. למנהל מערכת נדרש קוד של 6 ספרות לפחות.</p>
       <div class="scroll-x"><table class="t edit" id="st"><tr><th>שם</th><th>טלפון</th><th>תפקיד</th><th>קוד</th><th>פעיל</th><th></th></tr>
       ${list.map(row).join('')}${row({})}</table></div></div>
       <div class="card sm"><b>מה כל תפקיד רואה:</b> מנהל מערכת, מתכנן, מנהל מכירות, מנהל ייצור ורכש רואים את כל הלוחות. עובד ייצור ובודק רואים רק לוחות שהוקצו להם בלשונית "פרטים וצוות" של הלוח.</div>`;
@@ -743,6 +743,8 @@
     box.querySelectorAll('#st tr[data-id]').forEach((tr) => {
       const get = () => { const o = { id: tr.dataset.id || undefined }; tr.querySelectorAll('[data-k]').forEach((i) => { o[i.dataset.k] = i.type === 'checkbox' ? i.checked : i.value.trim(); }); return o; };
       tr.querySelector('[data-a=save]').onclick = async () => { await guarded(() => API.saveStaff(S.adminCode, get()), 'העובד נשמר'); S.profiles = await API.listProfiles(); adminStaff(box); };
+      const rev = tr.querySelector('[data-a=rev]');
+      if (rev) rev.onclick = async () => { if (!(await confirmBox('לנתק את העובד מכל המכשירים? הוא יצטרך להתחבר מחדש (למשל אם הטלפון אבד).'))) return; await guarded(() => API.revokeStaff(S.adminCode, tr.dataset.id), 'העובד נותק מכל המכשירים'); };
       const del = tr.querySelector('[data-a=del]');
       if (del) del.onclick = async () => { if (!(await confirmBox('למחוק את העובד? (עדיף לסמן "לא פעיל")'))) return; await guarded(() => API.deleteStaff(S.adminCode, tr.dataset.id), 'נמחק'); adminStaff(box); };
     });
@@ -849,8 +851,25 @@
       <p class="sm">כתובת לקוחות: <span class="mono">${esc(clientURL('YG-…'))}</span></p>
       <p class="sm">פורמט קיטלוג: <b class="mono">YG-YYYYMMNNNN</b> — שנה, חודש ו-4 ספרות רצות. קביעת המספר הרץ הבא: בגיליון, לשונית <b>הגדרות</b> ← <span class="mono">next_seq</span></p>
       ${API.mode === 'demo' ? '<p class="sm">קוד מנהל בהדגמה: <b class="mono">1234</b></p><button class="btn d" id="rst">איפוס נתוני ההדגמה</button>' : ''}</div>
+      <div class="card"><h2>📲 הורדת האפליקציה</h2><p class="sm">דף התקנה עם קוד QR לשליחה לעובדים וללקוחות.</p><a class="btn p" href="#/install">פתיחת דף ההתקנה</a>
+        <button class="btn" id="lo-all">⏏ התנתקות שלי מכל המכשירים</button></div>
+      ${isAdmin() ? `<div class="card" id="secbox"><h2>🛡️ אבטחה</h2><p class="sm mut">פתיחה בקוד מנהל</p><button class="btn" id="secopen">הצגת מצב אבטחה</button></div>` : ''}
       ${isAdmin() ? `<div class="card"><h2>🔒 שינוי קוד מנהל</h2><div class="grid g2"><label class="f"><span>קוד נוכחי</span><input type="password" id="oc" inputmode="numeric"></label>
-        <label class="f"><span>קוד חדש (4–8 ספרות)</span><input type="password" id="nc" inputmode="numeric"></label></div><button class="btn" id="chg">עדכון קוד מנהל</button></div>` : ''}`;
+        <label class="f"><span>קוד חדש (6–10 ספרות)</span><input type="password" id="nc" inputmode="numeric"></label></div><button class="btn" id="chg">עדכון קוד מנהל</button></div>` : ''}`;
+    box.querySelector('#lo-all').onclick = async () => { if (!(await confirmBox('להתנתק מכל המכשירים שבהם נכנסת? (כולל זה)'))) return; await guarded(() => API.logoutAll()); S.me = null; location.hash = '#/login'; };
+    const so = box.querySelector('#secopen');
+    const showSec = async (b) => {
+      const st = await guarded(() => API.securityStatus(S.adminCode));
+      b.innerHTML = `<h2>🛡️ אבטחה</h2><table class="t">
+        <tr><th>ניתוק אוטומטי</th><td>כל התחברות תקפה ${st.token_days} יום</td></tr>
+        <tr><th>התראות מייל</th><td class="mono">${esc(st.alert_email)}</td></tr>
+        <tr><th>גיבוי יומי</th><td>${st.backups} גיבויים · אחרון: ${st.last_backup ? fmtDT(st.last_backup) : '—'}</td></tr>
+        <tr><th>חסימות פעילות</th><td>${st.locks.length ? st.locks.map((l) => `<div class="mono xs">${esc(l.key)} עד ${fmtDT(l.until)}</div>`).join('') : 'אין'}</td></tr></table>
+        <div class="row" style="margin-top:10px"><button class="btn" id="bk">💾 גיבוי עכשיו</button>${st.locks.length ? '<button class="btn d" id="cl">שחרור חסימות</button>' : ''}</div>`;
+      b.querySelector('#bk').onclick = async () => { await guarded(() => API.backupNow(S.adminCode), 'הגיבוי נשמר'); };
+      const cl = b.querySelector('#cl'); if (cl) cl.onclick = async () => { await guarded(() => API.clearLocks(S.adminCode), 'החסימות שוחררו'); showSec(b); };
+    };
+    if (so) so.onclick = () => withAdminCode(box.querySelector('#secbox'), showSec);
     const chg = box.querySelector('#chg');
     if (chg) chg.onclick = async () => { const oc = box.querySelector('#oc').value, nc = box.querySelector('#nc').value; await guarded(() => API.setAdminCode(oc, nc), 'קוד המנהל עודכן'); S.adminCode = null; };
     const r = box.querySelector('#rst');

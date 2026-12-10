@@ -17,7 +17,7 @@ window.YAGO_CONFIG = {
     phone: '',
     email: '',
     license_note: 'יצרן לוחות מורשה · עד 2,500A · IEC 61439',
-    logo: '',            // נתיב ללוגו (למשל icons/logo.png). ריק = לוגו טקסט
+    logo: 'icons/logo.png',
   },
 
   // תיקיות קבצים לכל פרויקט (קוד לאחסון ← שם תצוגה בעברית)

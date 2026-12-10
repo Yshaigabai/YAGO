@@ -336,7 +336,12 @@
       save(); return { found: !!p };
     },
     async deleteClient(code, id) { API._adm(code); const db = load(); db.clients = db.clients.filter((x) => x.id !== id); save(); },
-    async setAdminCode(code, nc) { API._adm(code); if (!/^\d{4,8}$/.test(String(nc))) throw new Error('קוד מנהל: 4–8 ספרות'); load().admin_code = String(nc); save(); },
+    async setAdminCode(code, nc) { API._adm(code); if (!/^\d{6,10}$/.test(String(nc))) throw new Error('קוד מנהל: 6–10 ספרות'); load().admin_code = String(nc); save(); },
+    async revokeStaff(code) { API._adm(code); },
+    async logoutAll() { return API.signOut(); },
+    async securityStatus(code) { API._adm(code); return { locks: [], backups: 0, last_backup: null, alert_email: 'ceoyago@gmail.com (הדגמה)', token_days: 14 }; },
+    async clearLocks(code) { API._adm(code); },
+    async backupNow(code) { API._adm(code); return 'גיבוי הדגמה'; },
     async projectsMini() { return clone(load().projects.map(({ catalog, name, client_company }) => ({ catalog, name, client_company }))); },
     async clientFileUrl(cred, fileId) { const f = load().files.find((x) => x.id === fileId); return f ? API.fileUrl(f) : null; },
     resetDemo() { mem = seed(); save(); },

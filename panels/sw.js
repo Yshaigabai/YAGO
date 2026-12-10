@@ -1,10 +1,10 @@
 // Service Worker — שמירת מעטפת האפליקציה לעבודה גם בקליטה חלשה ברצפת הייצור
-const CACHE = 'yago-panels-v2';
+const CACHE = 'yago-panels-v3';
 const SHELL = [
   './', './index.html', './css/app.css',
   './js/config.js', './js/templates.js', './js/api-local.js', './js/media.js', './js/api-gas.js', './js/app.js', './js/app2.js',
   './vendor/qrcode.js', './vendor/signature_pad.umd.min.js', './vendor/jszip.min.js',
-  './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png',
+  './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/logo.png', './icons/apple-touch-icon.png', './icons/favicon-64.png', './icons/maskable-192.png', './icons/maskable-512.png',
 ];
 
 self.addEventListener('install', (e) => {

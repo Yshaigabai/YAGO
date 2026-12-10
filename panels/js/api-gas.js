@@ -19,9 +19,11 @@
     return j.data;
   }
   const call = (fn, ...args) => post({ fn, args, tok: TOK }).catch((e) => {
-    if (String(e.message).includes('NEED_LOGIN')) { saveTok(''); me = null; location.hash = '#/login'; throw new Error('יש להתחבר מחדש'); }
+    if (String(e.message).includes('NEED_LOGIN')) { saveTok(''); me = null; location.hash = '#/login'; throw new Error('תוקף ההתחברות פג או שנותקת מרחוק. יש להתחבר מחדש.'); }
     throw e;
   });
+  // פתיחה בטוחה: רק תמונות ו-PDF מוצגים; כל סוג אחר יורד כקובץ (מניעת הרצת קוד מקובץ מועלה)
+  const safeMime = (m) => (/^(image\/(jpeg|png|webp|gif)|application\/pdf)$/.test(m || '') ? m : 'application/octet-stream');
   async function packFile(file) {
     const { blob, thumb } = await M.prepare(file);
     if (blob.size > 35 * 1048576) throw new Error(`${file.name}: קובץ גדול מ-35MB. יש להעלות ישירות לתיקייה בדרייב.`);
@@ -55,7 +57,7 @@
     addIssueMessage: (id, body) => call('addIssueMessage', id, body),
 
     async uploadFile(project, folder, file, clientVisible, extra) { return call('uploadFile', project.id, folder, await packFile(file), !!clientVisible, extra || {}); },
-    async fileBlob(row) { const d = await call('getFile', row.id); return M.fromB64(d.b64, d.mime); },
+    async fileBlob(row) { const d = await call('getFile', row.id); return M.fromB64(d.b64, safeMime(d.mime)); },
     async fileUrl(row) { return URL.createObjectURL(await API.fileBlob(row)); },
     updateFile: (id, patch) => call('updateFile', id, patch),
     deleteFile: (row) => call('deleteFile', { id: row.id }),
@@ -80,11 +82,16 @@
     deleteClient: (code, id) => call('deleteClient', code, id),
     setAdminCode: (code, nc) => call('setAdminCode', code, nc),
     projectsMini: () => call('projectsMini'),
+    revokeStaff: (code, id) => call('revokeStaff', code, id),
+    async logoutAll() { await call('logoutAll'); saveTok(''); me = null; },
+    securityStatus: (code) => call('securityStatus', code),
+    clearLocks: (code) => call('clearLocks', code),
+    backupNow: (code) => call('backupNow', code),
 
     // ---------- לקוח ----------
     async clientLogin(phone, code, catalog) { return post({ fn: 'clientLogin', args: [phone, code, catalog || ''] }); },
     async clientSign(cred, kind, name, sig) { return post({ fn: 'clientSign', args: [cred.phone, cred.code, cred.catalog, kind, name, await M.smallSig(sig)] }); },
-    async clientFileUrl(cred, fileId) { const d = await post({ fn: 'clientFile', args: [cred.phone, cred.code, cred.catalog, fileId] }); return URL.createObjectURL(M.fromB64(d.b64, d.mime)); },
+    async clientFileUrl(cred, fileId) { const d = await post({ fn: 'clientFile', args: [cred.phone, cred.code, cred.catalog, fileId] }); return URL.createObjectURL(M.fromB64(d.b64, safeMime(d.mime))); },
   };
   window.GasAPI = API;
 })();

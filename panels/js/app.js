@@ -128,6 +128,7 @@
     if (isAdmin() || S.me.role === 'designer') links.push(['#/admin', 'ניהול', '⚙️', 'admin']);
     document.getElementById('nav').innerHTML = links.map(([h, t, , k]) => `<a href="${h}" class="${k === active ? 'on' : ''}">${t}</a>`).join('');
     bn.innerHTML = links.map(([h, t, i, k]) => `<a href="${h}" class="${k === active ? 'on' : ''}"><b>${i}</b>${t}</a>`).join('');
+    const brand = document.querySelector('#topbar .brand'); if (brand && !brand.dataset.lg) { brand.dataset.lg = 1; brand.innerHTML = `<img src="icons/logo.png" alt="YAGO" class="tlogo"><span class="brand-t">מעקב ייצור<small>לוחות חשמל</small></span>`; }
     document.getElementById('me').innerHTML = `<span class="nm">${esc(S.me.full_name)}</span><span class="role">${esc(ROLES[S.me.role] || '')}</span><button id="logout">יציאה</button>`;
     document.getElementById('logout').onclick = async () => { await API.signOut(); S.me = null; location.hash = '#/login'; };
   }
@@ -138,6 +139,7 @@
     [/^#\/c(?:\/([^/]+))?$/, clientRoute],
     [/^#\/login$/, viewLogin],
     [/^#\/start$/, viewStart],
+    [/^#\/install$/, viewInstall],
     [/^#\/?$/, staff(viewDashboard)],
     [/^#\/tasks$/, staff(viewTasks)],
     [/^#\/new$/, staff((...a) => viewNew(...a))],
@@ -170,14 +172,35 @@
   // =================================================================
   //  כניסה
   // =================================================================
+  // ---------- רקע ומבנה למסכי כניסה ----------
+  const LOGO = () => `<img class="lg" src="${esc(C.COMPANY.logo || 'icons/logo.png')}" alt="YAGO — ${esc(C.COMPANY.name)}" width="320" height="133">`;
+  const ENERGY_BG = `<div class="auth-bg" aria-hidden="true"><svg viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">
+      <defs><linearGradient id="eg" x1="0" x2="1"><stop offset="0" stop-color="#44c01f" stop-opacity="0"/><stop offset=".5" stop-color="#44c01f"/><stop offset="1" stop-color="#0f4c3a" stop-opacity="0"/></linearGradient></defs>
+      <path class="ln l1" d="M-20 120 H120 V220 H260 V160 H420"/><path class="ln l2" d="M-20 520 H80 V430 H220 V560 H420"/>
+      <path class="ln l3" d="M-20 700 H160 V640 H300 V720 H420"/><path class="ln l4" d="M60 -20 V80 H340 V300"/>
+      <circle class="nd" cx="120" cy="220" r="4"/><circle class="nd" cx="260" cy="160" r="4"/><circle class="nd" cx="220" cy="560" r="4"/><circle class="nd" cx="340" cy="300" r="4"/>
+    </svg></div>`;
+  function authPage(inner, cls) {
+    return `${ENERGY_BG}<div class="auth2 ${cls || ''}"><div class="hero2">${LOGO()}</div>${inner}
+      <div class="foot2">${esc(C.COMPANY.name)} · ${esc(C.COMPANY.license_note)}</div></div>`;
+  }
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const inAppBrowser = () => /FBAN|FBAV|Instagram|WhatsApp|Line\/|GSA\//i.test(navigator.userAgent);
+  function lastPhone() { try { return localStorage.getItem('yago_last_phone') || ''; } catch (e) { return ''; } }
+  function rememberPhone(p) { try { localStorage.setItem('yago_last_phone', p); } catch (e) { /* */ } }
+  function shake(el) { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+  function busy(btn, on, label) { btn.disabled = on; btn.classList.toggle('loading', on); if (label) btn.querySelector('span').textContent = label; }
+
   function viewStart() {
     shell();
-    app.innerHTML = `<div class="auth">
-      <div class="hero"><div class="logo">YG</div><h1>${esc(C.COMPANY.name)}</h1><p class="mut">מעקב ייצור לוחות חשמל</p></div>
-      <div class="card"><a class="btn big a" href="#/c">👤 כניסת לקוח — מעקב אחר הלוח שלי</a>
-      <p class="sm mut" style="text-align:center;margin:10px 0 0">עם מספר הטלפון ו-4 הספרות האחרונות של מספר הלוח</p></div>
-      <div class="card"><a class="btn big p" href="#/login">🏭 כניסת צוות יאגו</a></div>
-    </div>`;
+    app.innerHTML = authPage(`
+      <h1 class="t2">מעקב ייצור לוחות חשמל</h1>
+      <p class="s2">מהזמנה ועד משלוח — כל שלב, כל בדיקה, בזמן אמת</p>
+      <a class="choice" href="#/c"><span class="ic">📦</span><span><b>אני לקוח</b><small>מעקב אחר הלוח שלי ודוח הבדיקה</small></span><span class="arr">‹</span></a>
+      <a class="choice" href="#/login"><span class="ic dark">🏭</span><span><b>צוות יאגו</b><small>כניסה לעובדים ומנהלים</small></span><span class="arr">‹</span></a>
+      <div id="inst"></div>`);
+    installCard(app.querySelector('#inst'));
   }
 
   function viewLogin() {
@@ -185,27 +208,78 @@
     shell();
     if (API.mode === 'demo') {
       const users = API.demoUsers();
-      app.innerHTML = `<div class="auth">
-        <div class="hero"><div class="logo">YG</div><h1>כניסת צוות</h1><p class="mut">מצב הדגמה — בחרו משתמש כדי לראות את האפליקציה לפי תפקיד</p></div>
-        <div class="card">${users.map((u) => `<button class="btn" style="width:100%;justify-content:space-between;margin-bottom:8px" data-u="${u.id}"><span>${esc(u.full_name)}</span><span class="pill g">${ROLES[u.role]}</span></button>`).join('')}</div>
-        <div class="card sm mut">לקוח לדוגמה: טלפון <b class="mono">050-1234567</b> וקוד <b class="mono">1143</b> — <a href="#/c">כניסת לקוח</a></div>
-      </div>`;
+      app.innerHTML = authPage(`<div class="card2"><h2>כניסת צוות <span class="pill warn">הדגמה</span></h2>
+        <p class="sm mut">בחרו משתמש כדי לראות את האפליקציה לפי תפקיד</p>
+        ${users.map((u) => `<button class="btn" style="width:100%;justify-content:space-between;margin-bottom:8px" data-u="${u.id}"><span>${esc(u.full_name)}</span><span class="pill g">${ROLES[u.role]}</span></button>`).join('')}
+        <p class="sm mut">לקוח לדוגמה: <b class="mono">050-1234567</b> · קוד <b class="mono">1143</b> — <a href="#/c">כניסת לקוח</a></p></div>`);
       app.querySelectorAll('[data-u]').forEach((b) => (b.onclick = async () => { S.me = await API.signIn(b.dataset.u); S.profiles = await API.listProfiles(); location.hash = '#/'; }));
       return;
     }
-    app.innerHTML = `<div class="auth">
-      <div class="hero"><div class="logo">YG</div><h1>כניסת צוות</h1><p class="mut">טלפון וקוד אישי שקיבלת ממנהל המערכת</p></div>
-      <form class="card" id="lf">
-        <label class="f"><span>מספר טלפון</span><input type="tel" name="phone" inputmode="tel" autocomplete="tel" placeholder="050-0000000" required></label>
-        <label class="f"><span>קוד אישי</span><input type="password" name="code" inputmode="numeric" autocomplete="current-password" maxlength="8" placeholder="••••" required></label>
-        <button class="btn p big">כניסה</button>
-        <p class="sm mut" style="margin:10px 0 0">אין לך קוד? מנהל המערכת מוסיף אותך במסך ניהול ← עובדים.</p>
+    app.innerHTML = authPage(`<form class="card2" id="lf" autocomplete="on">
+        <h2>ברוכים הבאים 👋</h2><p class="sm mut">כניסה לצוות יאגו עם הטלפון והקוד האישי שלך</p>
+        <label class="fld"><span class="fi">📱</span><input type="tel" name="phone" inputmode="tel" autocomplete="username" placeholder="מספר טלפון" value="${esc(lastPhone())}" required></label>
+        <label class="fld"><span class="fi">🔑</span><input type="password" name="code" inputmode="numeric" autocomplete="current-password" maxlength="10" placeholder="קוד אישי" required class="codein">
+          <button type="button" class="eye" aria-label="הצגת הקוד">👁️</button></label>
+        <button class="btn p big go"><span>כניסה</span></button>
+        <p class="xs mut" style="margin:12px 0 0;text-align:center">🔒 החיבור מוצפן · ההתחברות תקפה ${'14'} יום · אין לך קוד? פנה למנהל</p>
       </form>
-      <p class="sm mut" style="text-align:center"><a href="#/c">כניסת לקוח</a></p></div>`;
-    app.querySelector('#lf').onsubmit = async (e) => {
-      e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); const b = e.target.querySelector('button'); b.disabled = true;
-      try { S.me = await API.signIn(f.phone, f.code); S.profiles = await API.listProfiles(); location.hash = '#/'; }
-      catch (err) { toast(err.message, true); b.disabled = false; }
+      <a class="back2" href="#/start">→ חזרה</a>`);
+    wireAuthForm('#lf', async (f, btn) => {
+      S.me = await API.signIn(f.phone, f.code); rememberPhone(f.phone); S.profiles = await API.listProfiles();
+      location.hash = '#/';
+    });
+  }
+  function wireAuthForm(sel, onSubmit) {
+    const form = app.querySelector(sel);
+    const eye = form.querySelector('.eye');
+    if (eye) eye.onclick = () => { const i = form.querySelector('.codein'); i.type = i.type === 'password' ? 'text' : 'password'; };
+    const first = [...form.querySelectorAll('input')].find((i) => !i.value); if (first && window.innerWidth > 700) first.focus();
+    form.onsubmit = async (e) => {
+      e.preventDefault(); const f = Object.fromEntries(new FormData(form)); const btn = form.querySelector('.go');
+      busy(btn, true, 'מתחבר…');
+      try { await onSubmit(f, btn); }
+      catch (err) { toast(err.message, true); shake(form); busy(btn, false, 'כניסה'); }
+    };
+  }
+
+  // ---------- התקנת האפליקציה בטלפון ----------
+  function installCard(box, compact) {
+    if (!box || isStandalone()) return;
+    const label = isIOS() ? '📲 התקנת האפליקציה באייפון' : '📲 התקנת האפליקציה בטלפון';
+    box.innerHTML = `<button class="install ${compact ? 'sm' : ''}" type="button"><span class="ii">⬇</span><span><b>${label}</b><small>אייקון במסך הבית · פתיחה במסך מלא</small></span></button>`;
+    box.querySelector('button').onclick = () => doInstall();
+  }
+  async function doInstall() {
+    if (S.deferredInstall) { S.deferredInstall.prompt(); const r = await S.deferredInstall.userChoice.catch(() => ({})); S.deferredInstall = null; if (r && r.outcome === 'accepted') toast('האפליקציה הותקנה ✓'); return; }
+    const share = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0a84ff" stroke-width="2"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+    if (inAppBrowser()) {
+      modal(`<h2>📲 התקנת האפליקציה</h2><p>פתחתם את הקישור מתוך אפליקציה אחרת (וואטסאפ / פייסבוק). כדי להתקין:</p>
+        <ol class="steps"><li>לחצו על <b>⋮</b> או <b>⋯</b> למעלה</li><li>בחרו <b>"פתח בדפדפן"</b> (${isIOS() ? 'Safari' : 'Chrome'})</li><li>לחצו שוב על "התקנת האפליקציה"</li></ol>`);
+    } else if (isIOS()) {
+      modal(`<h2>📲 התקנה באייפון — 3 צעדים</h2>
+        <ol class="steps"><li>לחצו על כפתור <b>השיתוף</b> ${share} בתחתית ספארי</li><li>גללו ובחרו <b>"הוסף למסך הבית"</b> ➕</li><li>לחצו <b>"הוסף"</b> בפינה — והאייקון של יאגו יופיע במסך הבית</li></ol>
+        <p class="xs mut">ההתקנה אפשרית רק מספארי. בכרום באייפון: ⋯ ← "הוסף למסך הבית".</p>`);
+    } else {
+      modal(`<h2>📲 התקנה בטלפון</h2>
+        <ol class="steps"><li>פתחו את תפריט הדפדפן <b>⋮</b> (למעלה)</li><li>בחרו <b>"התקנת אפליקציה"</b> או <b>"הוספה למסך הבית"</b></li><li>אשרו — האייקון של יאגו יופיע במסך הבית</li></ol>
+        <p class="xs mut">במחשב (Chrome / Edge): אייקון ⊕ בשורת הכתובת ← "התקנה".</p>`);
+    }
+  }
+  function viewInstall() {
+    shell(null, !S.me);
+    const url = baseURL();
+    app.innerHTML = authPage(`<div class="card2" style="text-align:center"><h2>📲 הורדת האפליקציה</h2>
+      <p class="sm mut">סרקו את הקוד במצלמת הטלפון, או שלחו את הקישור לעובדים וללקוחות</p>
+      <div class="qrbig">${qrSVG(url, 6)}</div><div class="xs mono" style="word-break:break-all;margin:6px 0">${esc(url)}</div>
+      <div class="row" style="justify-content:center;margin:10px 0"><button class="btn p" id="shr">📤 שיתוף הקישור</button>
+        <a class="btn" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('אפליקציית יאגו — מעקב ייצור לוחות: ' + url)}">💬 וואטסאפ</a></div>
+      <div id="inst"></div>
+      <div class="grid g2" style="text-align:right;margin-top:12px"><div><b>אייפון</b><ol class="steps sm"><li>פותחים בספארי</li><li>שיתוף ⬆︎ ← "הוסף למסך הבית"</li></ol></div>
+        <div><b>אנדרואיד</b><ol class="steps sm"><li>פותחים בכרום</li><li>⋮ ← "התקנת אפליקציה"</li></ol></div></div></div>
+      <a class="back2" href="${S.me ? '#/' : '#/start'}">→ חזרה</a>`);
+    installCard(app.querySelector('#inst'));
+    app.querySelector('#shr').onclick = async () => {
+      try { if (navigator.share) await navigator.share({ title: 'יאגו — מעקב ייצור לוחות', url }); else { await navigator.clipboard.writeText(url); toast('הקישור הועתק'); } } catch (e) { /* בוטל */ }
     };
   }
 
@@ -253,7 +327,8 @@
         <select id="fs"><option value="">כל השלבים</option>${STAGES.map((s) => `<option value="${s.no}">${s.icon} ${s.name}</option>`).join('')}</select>
         <select id="fst"><option value="active">פעילים</option><option value="">הכל</option><option value="on_hold">מושהים</option><option value="shipped">נשלחו</option><option value="archived">ארכיון</option></select>
       </div>
-      <div id="plist" class="grid g2"></div>`;
+      <div id="plist" class="grid g2"></div><div id="inst" style="margin-top:12px"></div>`;
+    installCard(app.querySelector('#inst'), true);
     const draw = (extra) => {
       const q = F.q.toLowerCase();
       const rows = list.filter((p) => (!F.status || p.status === F.status) && (!F.stage || p.current_stage == F.stage)
@@ -326,27 +401,25 @@
   }
 
   function clientLogin(catalog) {
-    app.innerHTML = `<div class="auth">
-      <div class="hero"><div class="logo">YG</div><h1>מעקב אחר ייצור הלוח</h1><p class="mut">${esc(C.COMPANY.name)}</p></div>
-      <form class="card" id="cf">
-        ${catalog ? `<p style="text-align:center">מספר לוח: <b class="mono">${esc(catalog)}</b></p>` : ''}
-        <label class="f"><span>מספר הטלפון שלכם (כפי שנמסר ליאגו)</span><input type="tel" name="phone" inputmode="tel" required placeholder="050-0000000" autocomplete="tel"></label>
-        <label class="f"><span>4 הספרות האחרונות של מספר הלוח (קיטלוג YG)</span><input type="text" class="code4" name="code" inputmode="numeric" maxlength="4" pattern="\\d{4}" required placeholder="••••"></label>
-        <button class="btn a big">כניסה</button>
-        <p class="sm mut" style="margin:10px 0 0">מספר הלוח מופיע במדבקת ה-QR שעל הלוח ובאישור ההזמנה, למשל YG-2026121143 ← הקוד הוא 1143</p>
+    app.innerHTML = authPage(`<form class="card2" id="cf">
+        <h2>מעקב אחר הלוח שלכם</h2>
+        <p class="sm mut">${catalog ? `לוח מספר <b class="mono">${esc(catalog)}</b> — ` : ''}הזינו את מספר הטלפון שמסרתם ליאגו ואת 4 הספרות של מספר הלוח</p>
+        <label class="fld"><span class="fi">📱</span><input type="tel" name="phone" inputmode="tel" autocomplete="tel" placeholder="מספר טלפון" required value="${esc(lastPhone())}"></label>
+        <label class="fld"><span class="fi">#</span><input type="text" name="code" inputmode="numeric" maxlength="4" pattern="\\d{4}" required placeholder="4 ספרות הלוח" class="codein" autocomplete="one-time-code"></label>
+        <div class="hint2"><span class="tag">YG-202612<b>1143</b></span> ← הקוד הוא <b>1143</b> · מופיע במדבקת ה-QR שעל הלוח</div>
+        <button class="btn a big go"><span>כניסה למעקב</span></button>
       </form>
-      <p class="sm mut" style="text-align:center"><a href="#/login">כניסת צוות</a></p></div>`;
-    app.querySelector('#cf').onsubmit = async (e) => {
-      e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-      const btn = e.target.querySelector('button'); btn.disabled = true;
-      try {
-        const data = await API.clientLogin(f.phone, f.code, catalog || null);
-        if (!data) { toast('לא נמצא לוח עם הפרטים האלה. בדקו את מספר הטלפון והקוד.', true); btn.disabled = false; return; }
-        const cred = { phone: f.phone, code: f.code, catalog: data.project.catalog, name: data.project.name };
-        saveClients(savedClients().filter((c) => c.catalog !== cred.catalog).concat(cred));
-        go('#/c/' + encodeURIComponent(cred.catalog));
-      } catch (err) { toast(err.message, true); btn.disabled = false; }
-    };
+      <div id="inst"></div>
+      <a class="back2" href="#/start">→ חזרה</a>`);
+    installCard(app.querySelector('#inst'), true);
+    wireAuthForm('#cf', async (f, btn) => {
+      const data = await API.clientLogin(f.phone, f.code, catalog || null);
+      if (!data) throw new Error('לא נמצא לוח עם הפרטים האלה. בדקו את מספר הטלפון והקוד.');
+      rememberPhone(f.phone);
+      const cred = { phone: f.phone, code: f.code, catalog: data.project.catalog, name: data.project.name };
+      saveClients(savedClients().filter((c) => c.catalog !== cred.catalog).concat(cred));
+      go('#/c/' + encodeURIComponent(cred.catalog));
+    });
   }
 
   async function clientPortal(cred) {
@@ -412,20 +485,7 @@
       await guarded(() => API.clientSign(cred, kind, r.name, r.img), 'החתימה נשמרה. תודה!');
       clientPortal(cred);
     }));
-    installPrompt(app.querySelector('#inst'));
-  }
-
-  function installPrompt(box) {
-    if (!box) return;
-    const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    if (standalone) return;
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    if (S.deferredInstall) {
-      box.innerHTML = '<div class="card row"><span class="nm">📲 התקינו את האפליקציה בטלפון למעקב מהיר</span><span class="sp"></span><button class="btn a s" id="inst-b">התקנה</button></div>';
-      box.querySelector('#inst-b').onclick = async () => { S.deferredInstall.prompt(); S.deferredInstall = null; box.innerHTML = ''; };
-    } else if (ios) {
-      box.innerHTML = '<div class="card sm">📲 להתקנה באייפון: לחצו על כפתור השיתוף <b>⬆︎</b> ובחרו <b>"הוסף למסך הבית"</b></div>';
-    }
+    installCard(app.querySelector('#inst'), true);
   }
 
   async function clientReport() {
@@ -433,16 +493,20 @@
     if (!S.client) { const s = savedClients(); if (!s.length) { location.hash = '#/c'; return; } const d = await API.clientLogin(s[0].phone, s[0].code, s[0].catalog); if (!d) { location.hash = '#/c'; return; } S.client = { cred: s[0], data: d }; }
     const d = S.client.data;
     if (!d.test) { location.hash = '#/c/' + d.project.catalog; return; }
-    app.innerHTML = `<div class="row noprint" style="margin-bottom:10px"><a class="btn" href="#/c/${encodeURIComponent(d.project.catalog)}">→ חזרה</a><span class="sp"></span><button class="btn p" onclick="print()">🖨️ הדפסה / שמירה כ-PDF</button></div>${reportHTML(d.project, d.test, d.remarks)}`;
+    app.innerHTML = `<div class="row noprint" style="margin-bottom:10px"><a class="btn" href="#/c/${encodeURIComponent(d.project.catalog)}">→ חזרה</a><span class="sp"></span><button class="btn p" data-print>🖨️ הדפסה / שמירה כ-PDF</button></div>${reportHTML(d.project, d.test, d.remarks)}`;
   }
 
   // ---- המשך: מסכי פרויקט, בדיקה, דוחות, ניהול (חלק 2) ----
-  window.__Y = { C, API, S, app, STAGES, ROLES, MANAGERS, ST, KIND, IST, PRI, RST, SEV, CONCL, PST, FOLDERS, folderName, esc, fmtD, fmtDT, fmtSize, pill, nowISO, today, baseURL, clientURL, debounce, num, isMgr, isAdmin, canStage, canTest, pname, toast, guarded, modal, confirmBox, mountSig, sigModal, qrSVG, openFile, shell, route, go, pipe };
+  window.__Y = { C, API, S, app, STAGES, ROLES, MANAGERS, ST, KIND, IST, PRI, RST, SEV, CONCL, PST, FOLDERS, folderName, esc, fmtD, fmtDT, fmtSize, pill, nowISO, today, baseURL, clientURL, debounce, num, isMgr, isAdmin, canStage, canTest, pname, toast, guarded, modal, confirmBox, mountSig, sigModal, qrSVG, openFile, shell, route, go, pipe, installCard, isStandalone };
   let viewProject, viewNew, viewReport, viewQR, viewAdmin, reportHTML;
   window.__Y.register = (o) => ({ viewProject, viewNew, viewReport, viewQR, viewAdmin, reportHTML } = o);
 
   // ---------- אתחול ----------
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.deferredInstall = e; });
+  window.addEventListener('appinstalled', () => { S.deferredInstall = null; toast('האפליקציה הותקנה ✓'); });
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-print]')) window.print(); });
+  // מניעת הטמעה באתר זר (Clickjacking)
+  if (window.top !== window.self && !/claude|claudeusercontent|localhost/.test(location.hostname)) { try { window.top.location = window.location; } catch (e) { document.body.innerHTML = ''; } }
   window.addEventListener('hashchange', route);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && S.me && /^#\/($|p\/)/.test(location.hash || '#/')) route(); });
 
@@ -450,6 +514,7 @@
     if (API.mode === 'demo') document.getElementById('demo-banner').hidden = false;
     try { await API.init(); S.me = await API.session(); if (S.me && !S.me.active) S.me = null; if (S.me) S.profiles = await API.listProfiles(); }
     catch (e) { console.error(e); toast('אין חיבור לשרת', true); }
+    const sp = document.getElementById('splash'); if (sp) { sp.classList.add('out'); setTimeout(() => sp.remove(), 350); }
     if (!location.hash) location.hash = S.me ? '#/' : (savedClients().length ? '#/c' : '#/start');
     else route();
     if ('serviceWorker' in navigator && /^https:|^http:\/\/localhost/.test(location.href)) navigator.serviceWorker.register('sw.js').catch(() => {});
