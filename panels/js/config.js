@@ -7,7 +7,7 @@ window.YAGO_CONFIG = {
   GAS_URL: 'https://script.google.com/macros/s/AKfycbytN7iCQjfWghSNK6W_HAeEza5tLKm0HVbK7oKV1pHgb_TiQ-P8G4RtLKBzbp9zRswj/exec',
 
   // כתובת האפליקציה לאחר העלאה (לקישורי QR ושיתוף). ריק = הכתובת הנוכחית.
-  APP_URL: 'https://yshaigabai.github.io/yago/panels/',
+  APP_URL: 'https://yshaigabai.github.io/YAGO/panels/',
 
   COMPANY: {
     name: 'יאגו הנדסת חשמל והנדסה אזרחית בע"מ',
