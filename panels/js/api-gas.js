@@ -88,7 +88,13 @@
     clearLocks: (code) => call('clearLocks', code),
     backupNow: (code) => call('backupNow', code),
 
+    // ---------- תוכניות ----------
+    async uploadPlan(project, file, meta) { return call('uploadPlan', project.id, await packFile(file), meta || {}); },
+    setPlanStatus: (id, status, note) => call('setPlanStatus', id, status, note || ''),
+
     // ---------- לקוח ----------
+    async clientPlanDecision(cred, planId, decision, name, sig, note) { return post({ fn: 'clientPlanDecision', args: [cred.phone, cred.code, cred.catalog, planId, decision, name, sig ? await M.smallSig(sig) : '', note || ''] }); },
+    async clientSignForm(cred, formId, name, sig) { return post({ fn: 'clientSignForm', args: [cred.phone, cred.code, cred.catalog, formId, name, await M.smallSig(sig)] }); },
     async clientLogin(phone, code, catalog) { return post({ fn: 'clientLogin', args: [phone, code, catalog || ''] }); },
     async clientSign(cred, kind, name, sig) { return post({ fn: 'clientSign', args: [cred.phone, cred.code, cred.catalog, kind, name, await M.smallSig(sig)] }); },
     async clientFileUrl(cred, fileId) { const d = await post({ fn: 'clientFile', args: [cred.phone, cred.code, cred.catalog, fileId] }); return URL.createObjectURL(M.fromB64(d.b64, safeMime(d.mime))); },

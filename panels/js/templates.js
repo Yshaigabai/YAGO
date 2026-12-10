@@ -3,6 +3,82 @@
 (function (root) {
   const FORM_TEMPLATES = [
     {
+      code: 'T101', name: 'סקר חוזה (T101) — בקשה ובדיקת דרישות', stage_no: 1, client_sign: true,
+      fields: [
+        { key: 's0', type: 'section', label: 'פרטי הפרויקט — בהתאם לתקן ת"י 61439-1,2' },
+        { key: 'client_project', label: 'שם לקוח / פרויקט', type: 'text', prefill: 'client_project', required: true },
+        { key: 'work_desc', label: 'תיאור העבודה', type: 'textarea' },
+        { key: 'delivery', label: 'תאריך מסירה', type: 'date', to_project: 'due_date', prefill: 'due_date' },
+        { key: 'panels', label: 'מידע לגבי הלוחות', type: 'table', cols: ['לוח ראשי', 'לוח משנה 1', 'לוח משנה 2', 'לוח משנה 3', 'לוח משנה 4'], rows: ['מידות הלוח HxWxD', 'זרם הלוח INA [A]'] },
+        { key: 's1', type: 'section', label: '1. אנשי קשר' },
+        { key: 'contacts', label: 'אנשי קשר', type: 'table', cols: ['שם', 'חברה', 'טלפון', 'נייד', 'MAIL'], rows: ['מזמין', 'מתכנן', 'אחר'] },
+        { key: 's2', type: 'section', label: '2. בדיקה לפני הצעת מחיר' },
+        { key: 'request', label: 'קבלת הבקשה', type: 'radio', options: ['מכרז', 'בל"מ (בקשה להצעת מחיר)'] },
+        { key: 'tender_type', label: 'סוג המכרז', type: 'multi', options: ['כתב כמויות', 'תוכניות'] },
+        { key: 'docs', label: 'מסמכים מצורפים', type: 'multi', options: ['מפרט טכני', 'תוכניות', 'כתב כמויות', 'סיור בשטח'] },
+        { key: 's3', type: 'section', label: '3. בדיקת דרישות מיוחדות' },
+        { key: 'guar_tender', label: 'ערבויות למכרז', type: 'text' },
+        { key: 'guar_exec', label: 'ערבויות לביצוע', type: 'text' },
+        { key: 'insurance', label: 'ביטוחים', type: 'text' },
+        { key: 'standards', label: 'תקנים', type: 'multi', options: ['ת"י 61439-1,2', 'IEC 61439-1,2'] },
+        { key: 'system', label: 'System', type: 'multi', options: ['RITTAL RI4POWER'] },
+        { key: 'amount', label: 'היקף כספי', type: 'text' },
+        { key: 'payment', label: 'תנאי תשלום', type: 'text' },
+        { key: 's4', type: 'section', label: '4. תנאי סביבה' },
+        { key: 'env', label: 'סביבת עבודה', type: 'radio', options: ['A – תעשייתי', 'B – ציבורי'] },
+        { key: 'temp', label: 'טמפ\' סביבה (ממוצע 24 שעות)', type: 'radio', options: ['20°C', '35°C', '50°C', 'אחר'] },
+        { key: 'ip', label: 'רמת דרגת הגנה IP', type: 'radio', options: ['IP20', 'IP43', 'IP54', 'IP55', 'IP65'], to_project: 'ip_rating', prefill: 'ip_rating' },
+        { key: 'ik', label: 'דרגת הולם IK', type: 'text', default: 'IK10' },
+        { key: 'pollution', label: 'דרגת זיהום', type: 'radio', options: ['1', '2', '3 – סביבה תעשייתית', '4'] },
+        { key: 'conditions', label: 'תנאי עבודה', type: 'radio', options: ['רגיל', 'מיוחד'] },
+        { key: 'install', label: 'צורת ההתקנה', type: 'radio', options: ['פנימית', 'חיצונית'] },
+        { key: 's5', type: 'section', label: '5. נתונים מסופקים ע"י הלקוח' },
+        { key: 'earthing', label: 'שיטת הארקה במתקן', type: 'radio', options: ['TN-S (השנאי בתוך המבנה)', 'TN-C-S (השנאי מחוץ למבנה)', 'TT'] },
+        { key: 'altitude', label: 'צורת חיבור חיצונית / גובה פני הים', type: 'text' },
+        { key: 'icp', label: 'זרם קצר צפוי Icp [kA]', type: 'number' },
+        { key: 'sr', label: 'הספק השנאי Sr [kVA]', type: 'number' },
+        { key: 'uz', label: 'מתח הקצר Uz [%]', type: 'number' },
+        { key: 'ue', label: 'מתח רשת Ue [V]', type: 'number', default: '400' },
+        { key: 'fn', label: 'תדר fn [Hz]', type: 'number', default: '50' },
+        { key: 'icw', label: 'רמת זרם הקצר Icw [kA]', type: 'number', to_project: 'icw_ka', prefill: 'icw_ka' },
+        { key: 'ipk', label: 'זרם קצר שיא Ipk [kA]', type: 'number' },
+        { key: 'distance', label: 'מרחק הלוח מהשנאי [m]', type: 'number' },
+        { key: 'rdf', label: 'מקדם בו-זמניות R.D.F', type: 'radio', options: ['2–3 מעגלים: 0.9', '4–5 מעגלים: 0.8', '6–9 מעגלים: 0.7', '10+ מעגלים: 0.6'] },
+        { key: 's6', type: 'section', label: '6. הגדרת התקנה של הלוח' },
+        { key: 'poles', label: 'שיטת חיבור בלוח', type: 'radio', options: ['3 POLE', '4 POLE'] },
+        { key: 'ina', label: 'זרם נקוב INA [A]', type: 'number', to_project: 'rated_current', prefill: 'rated_current' },
+        { key: 'mounting', label: 'סוג ההתקנה', type: 'radio', options: ['יחיד מקדימה', 'גב לגב'] },
+        { key: 'niche', label: 'הגבלת אורך הנישה', type: 'radio', options: ['אין הגבלה', 'יש הגבלה'] },
+        { key: 'niche_mm', label: 'אורך נישה מקסימלי [mm]', type: 'number' },
+        { key: 'unit_len', label: 'אורך מקסימלי ליחידה', type: 'radio', options: ['2400mm', 'אחר'] },
+        { key: 'cable_in', label: 'כבלי הזנה ללוח', type: 'multi', options: ['מלמטה', 'מלמעלה'] },
+        { key: 'cable_out', label: 'כבלי יציאה מהלוח', type: 'multi', options: ['מלמטה', 'מלמעלה'] },
+        { key: 'cable_mat', label: 'סוג הכבלים', type: 'radio', options: ['נחושת', 'אלומיניום'] },
+        { key: 'access', label: 'גישה ללוח', type: 'radio', options: ['חד צדדי', 'דו צדדי'] },
+        { key: 's7', type: 'section', label: '7. ציוד מיתוג' },
+        { key: 'brand', label: 'דגם ציוד מיתוג', type: 'multi', options: ['ABB', 'Schneider Electric', 'Eaton', 'Mitsubishi', 'Terasaki', 'Siemens'] },
+        { key: 'acb', label: 'סוגי מפסקי אוויר', type: 'radio', options: ['נשלף', 'קבוע'] },
+        { key: 'mccb', label: 'סוגי מפסקים יצוקים', type: 'text' },
+        { key: 's8', type: 'section', label: '8. יחס שטחי חתך' },
+        { key: 'n_ratio', label: 'יחס מוליך N לפזה', type: 'radio', options: ['100%', '50%'] },
+        { key: 'pe_bar', label: 'מוליך הארקה לפי Icw בפ"צ ראשי', type: 'radio', options: ['30kA 1sec — E-Cu 30x5 mm', '50kA 1sec — E-Cu 30x10 mm', '70kA 1sec — E-Cu 40x10 mm', '100kA 1sec — E-Cu 80x10 mm'] },
+        { key: 's9', type: 'section', label: '9. זיהוי / סימון' },
+        { key: 'door_id', label: 'זיהוי על הדלת', type: 'multi', options: ['סטנדרט', 'כל לוח', 'לכל ארון', 'לכל יח\' הפעלה'] },
+        { key: 'lang', label: 'כיתוב בשפה', type: 'multi', options: ['עברית', 'אנגלית'] },
+        { key: 'label_mat', label: 'סוג / חומר שילוט', type: 'multi', options: ['סטנדרט', 'פלסטיק חרוט', 'רקע שחור', 'רקע לבן'] },
+        { key: 'mimic', label: 'דיאגרמת MIMIC', type: 'radio', options: ['לא נדרש', 'נדרש'] },
+        { key: 's10', type: 'section', label: '10. חיווט' },
+        { key: 'insulation', label: 'סוג הבידוד', type: 'radio', options: ['PVC', 'HALOGEN FREE'] },
+        { key: 'wire_mark', label: 'סימון מוליכים', type: 'radio', options: ['סטנדרט', 'כולל פיקוד', 'אחר'] },
+        { key: 'wire_colors', label: 'צבעי מוליכים', type: 'radio', options: ['סטנדרט', 'אחר'] },
+        { key: 'wire_notes', label: 'הערות חיווט', type: 'text' },
+        { key: 's11', type: 'section', label: '11. רמת מידור' },
+        { key: 'form', label: 'רמת מידור (Form)', type: 'radio', options: ['Form1', 'Form2a', 'Form2b', 'Form3a', 'Form3b', 'Form4a', 'Form4b'], to_project: 'form_sep', prefill: 'form_sep' },
+        { key: 'notes', label: 'הערות', type: 'textarea' },
+        { key: 'sig', label: 'מאשר (יאגו)', type: 'signature', required: true },
+      ],
+    },
+    {
       code: 'F01_ORDER', name: 'טופס אישור הזמנה', stage_no: 1,
       fields: [
         { key: 'order_no', label: 'מספר הזמנת לקוח', type: 'text', required: true },
@@ -100,6 +176,56 @@
     ],
   };
 
+
+  // טופס T303 — בקרת איכות (בדיקה בתהליך ובדיקה סופית) לפי ת"י/IEC 61439-1&2 סעיף 11
+  // phases: עמודות השלב בטופס. skip: שלבים שאינם רלוונטיים לסעיף (משבצת אפורה בטופס)
+  const T303 = {
+    code: 'T303', name: 'T303 — בקרת איכות (בדיקה בתהליך ובדיקה סופית)', is_default: true,
+    phases: [{ key: 'asm', label: 'הרכבה' }, { key: 'wir', label: 'חיווט' }, { key: 'fin', label: 'ב.סופית' }],
+    items: [
+      { id: '1.1', section: '1. מבנה ומראה (ויזואלי)', text: 'התאמה לתוכניות: מידות, פילוס, נק\' פירוק, צביעה', type: 'check', skip: ['wir'] },
+      { id: '1.2', section: '1. מבנה ומראה (ויזואלי)', text: 'כבלים: סולמות כבלים והדקים (מלמעלה/מלמטה)', type: 'check', skip: ['wir'] },
+      { id: '1.3', section: '1. מבנה ומראה (ויזואלי)', text: 'פתחים: פתחי אוורור, גילוי אש וכיבוי אש', type: 'check', skip: ['wir'] },
+      { id: '1.4', section: '1. מבנה ומראה (ויזואלי)', text: 'מחיצות: הפרדת שדות, מתחים, מידור', type: 'check', skip: ['wir'] },
+      { id: '1.5', section: '1. מבנה ומראה (ויזואלי)', text: 'דלתות: כיוון פתיחה, ידיות ומנעולים', type: 'check', skip: ['wir'] },
+      { id: '1.6', section: '1. מבנה ומראה (ויזואלי)', text: 'העמדה: חיבור ארונות, חיזוק (לקיר/לרצפה)', type: 'check', skip: ['wir'] },
+      { id: '1.7', section: '1. מבנה ומראה (ויזואלי)', text: 'הארקה: מבנה, גגות, דפנות ופנלים', type: 'check', skip: ['wir'] },
+      { id: '1.8', section: '1. מבנה ומראה (ויזואלי)', text: 'דרגת הגנה IPXXB (לוח בשירות — דלת פתוחה)', type: 'check', skip: ['wir'] },
+      { id: '1.9', section: '1. מבנה ומראה (ויזואלי)', text: 'דרגת הגנה IP (לוח במצב נורמלי)', type: 'check', skip: ['wir'], field: 'IP', prefill: 'ip_rating' },
+      { id: '2.1', section: '2. פסי צבירה — פאזות, אפסים והארקות', text: 'תוכניות: התאמה לתוכניות ולקטלוג היצרן', type: 'check', skip: ['wir'] },
+      { id: '2.2', section: '2. פסי צבירה — פאזות, אפסים והארקות', text: 'חתכים: שטח חתך ומרחקים בין מבודדים', type: 'check', skip: ['wir'] },
+      { id: '2.3', section: '2. פסי צבירה — פאזות, אפסים והארקות', text: 'סימון פ"צ: L1 L2 L3 N PE', type: 'check', skip: ['wir'] },
+      { id: '2.4', section: '2. פסי צבירה — פאזות, אפסים והארקות', text: 'ברגים: חיזוק במומנט + סימון בורג', type: 'check', skip: ['wir'], field: 'Nm' },
+      { id: '2.5', section: '2. פסי צבירה — פאזות, אפסים והארקות', text: 'מבודדים: דגם ומרחקים לפי Icw/Icc (קטלוג)', type: 'check', skip: ['wir'] },
+      { id: '2.6', section: '2. פסי צבירה — פאזות, אפסים והארקות', text: 'משנ"זים: התאמה, מיקום, כיוון זרם והפרדה GPO', type: 'check', skip: ['wir'] },
+      { id: '2.7', section: '2. פסי צבירה — פאזות, אפסים והארקות', text: 'מרחקי זחילה (Ui, דרגת זיהום) — W205', type: 'check', skip: ['wir'], field: 'Ui [V] / זיהום' },
+      { id: '2.8', section: '2. פסי צבירה — פאזות, אפסים והארקות', text: 'מרווחי אוויר (לפי Uimp) — W205', type: 'check', skip: ['wir'], field: 'Uimp [kV]' },
+      { id: '3.1', section: '3. שילוט וסימון', text: 'שילוט: התאמה לתוכניות / צבעים / שדות / כיתוב', type: 'check' },
+      { id: '3.2', section: '3. שילוט וסימון', text: 'דלתות, פנלים / ציוד מוסתר מאחורי פנלים', type: 'check' },
+      { id: '3.3', section: '3. שילוט וסימון', text: 'חיווט: סימון על מוליכים ומהדקים', type: 'check' },
+      { id: '4.1', section: '4. התאמת ציוד לתוכניות', text: 'ציוד ורכיבים מתאימים לתקן IEC — יצרן מקור', type: 'check' },
+      { id: '4.2', section: '4. התאמת ציוד לתוכניות', text: 'ציוד מיתוג, נוריות סימון, אביזרי פיקוד, מכשירים', type: 'check' },
+      { id: '4.3', section: '4. התאמת ציוד לתוכניות', text: 'גובה ציוד לפי W205', type: 'check' },
+      { id: '5.1', section: '5. חיווט', text: 'תוכניות: התאמה לתוכניות, חתכים, זיהוי מוליכים', type: 'check' },
+      { id: '5.2', section: '5. חיווט', text: 'סדר פאזות', type: 'check' },
+      { id: '5.3', section: '5. חיווט', text: 'צבע מוליכים 230/400V, 24V, 12V', type: 'check' },
+      { id: '5.4', section: '5. חיווט', text: 'הדקים לקבלן: התאמה לתוכניות כניסות (סוג כבל)', type: 'check' },
+      { id: '6.1', section: '6. בדיקה חשמלית ומכנית', text: 'בדיקת רציפות הארקה R≤0.1Ω — W206', type: 'value', unit: 'Ω', max: 0.1 },
+      { id: '6.2a', section: '6. בדיקה חשמלית ומכנית', text: 'חוזק דיאלקטרי (W207): PE מול L1+L2+L3+N', type: 'check', field: 'kV / MΩ' },
+      { id: '6.2b', section: '6. בדיקה חשמלית ומכנית', text: 'חוזק דיאלקטרי (W207): L1 מול L2+L3+N+PE', type: 'check', field: 'kV / MΩ' },
+      { id: '6.2c', section: '6. בדיקה חשמלית ומכנית', text: 'חוזק דיאלקטרי (W207): L2 מול L1+L3+N+PE', type: 'check', field: 'kV / MΩ' },
+      { id: '6.2d', section: '6. בדיקה חשמלית ומכנית', text: 'חוזק דיאלקטרי (W207): L3 מול L1+L2+N+PE', type: 'check', field: 'kV / MΩ' },
+      { id: '6.2e', section: '6. בדיקה חשמלית ומכנית', text: 'חוזק דיאלקטרי (W207): N מול L1+L2+L3+PE', type: 'check', field: 'kV / MΩ' },
+      { id: '6.3', section: '6. בדיקה חשמלית ומכנית', text: 'ציוד ואביזרים (כיוונון מפסקים ל-Inc)', type: 'check' },
+      { id: '6.4', section: '6. בדיקה חשמלית ומכנית', text: 'בדיקה חשמלית ומכנית (חגר\', תריס\' ומפ\' נשלפים): התאמה לתוכניות, סדר פאזות, פחתים 30mA, פיקודים', type: 'check' },
+      { id: '7.1', section: '7. תיעוד', text: 'תיק תוכניות ו-AS-MADE', type: 'check' },
+      { id: '7.2', section: '7. תיעוד', text: 'תיק מערכת (W401)', type: 'check' },
+      { id: '7.3', section: '7. תיעוד', text: 'ניקיון לוח', type: 'check' },
+    ],
+  };
+  TEST_TEMPLATE.code = 'IEC61439';
+  const TEST_TEMPLATES = [T303, TEST_TEMPLATE];
+
   // רשימת משימות עבודה קבועה לכל שלב (ניתנת לעריכה בלשונית "תבנית משימות" בגיליון)
   const WORK_TEMPLATE = [
     [1, 'קבלת הזמנה חתומה מהלקוח'], [1, 'בדיקת מפרט / כתב כמויות'], [1, 'פתיחת תיק פרויקט ותיקייה בדרייב'],
@@ -113,7 +239,8 @@
     [8, 'תיאום הובלה עם הלקוח'], [8, 'תעודת משלוח'], [8, 'העמסה ויציאה'],
   ];
 
-  const out = { FORM_TEMPLATES, TEST_TEMPLATE, WORK_TEMPLATE };
+  const PLAN_TYPES = [['production', 'תוכנית לייצור (חד-קווית / חזיתות)'], ['terminals', 'תוכנית מהדקים'], ['wiring', 'תוכנית חיווט'], ['other', 'תוכנית אחרת']];
+  const out = { FORM_TEMPLATES, TEST_TEMPLATE, TEST_TEMPLATES, WORK_TEMPLATE, PLAN_TYPES };
   if (typeof module !== 'undefined' && module.exports) module.exports = out;
   else root.YAGO_TEMPLATES = out;
 })(typeof window !== 'undefined' ? window : globalThis);

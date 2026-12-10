@@ -16,7 +16,7 @@
   function load() {
     if (mem) return mem;
     try { const s = localStorage.getItem(KEY); if (s) mem = JSON.parse(s); } catch (e) { /* אין גישה לאחסון */ }
-    if (!mem || !mem.work || !mem.clients) { mem = seed(); save(); }   // גרסה קודמת ללא משימות עבודה → נתוני הדגמה חדשים
+    if (!mem || !mem.work || !mem.clients || !mem.plans) { mem = seed(); save(); }   // גרסה קודמת ללא משימות עבודה → נתוני הדגמה חדשים
     return mem;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* זיכרון בלבד */ } }
@@ -65,8 +65,9 @@
 
     const formTemplates = T.FORM_TEMPLATES.map((f) => ({ id: uid(), active: true, ...JSON.parse(JSON.stringify(f)) }));
     const testTpl = { id: uid(), active: true, ...JSON.parse(JSON.stringify(T.TEST_TEMPLATE)) };
+    const t303 = { id: uid(), active: true, ...JSON.parse(JSON.stringify(T.TEST_TEMPLATES[0])) };
 
-    const db = { seq: 1145, admin_code: '1234', clients: [], users, projects: [], members: [], stages: [], work: [], issues: [], messages: [], files: [], forms: [], formTemplates, testTemplates: [testTpl], tests: [], remarks: [], signatures: [], log: [] };
+    const db = { seq: 1145, admin_code: '1234', clients: [], plans: [], users, projects: [], members: [], stages: [], work: [], issues: [], messages: [], files: [], forms: [], formTemplates, testTemplates: [t303, testTpl], tests: [], remarks: [], signatures: [], log: [] };
 
     const mk = (o, doneUpTo, curStatus, members) => {
       const p = { id: uid(), status: 'active', standard: 'IEC 61439-1/2', created_by: 'u_sales', created_at: daysAgo(40), updated_at: now(), notes: '', client_message: '', ...o };
@@ -124,6 +125,14 @@
     db.remarks.push({ id: uid(), project_id: p1.id, test_id: t1.id, item_ref: 'A3', description: 'חסר שילוט ל-3 מעגלים בשדה 4', severity: 'minor', status: 'verified', fix_note: 'שלטים הודפסו והותקנו', fixed_by: 'יוסי — עובד ייצור', fixed_at: daysAgo(2), verified_by: 'משה — בודק', verified_at: daysAgo(2), created_at: daysAgo(3) });
     db.remarks.push({ id: uid(), project_id: p1.id, test_id: t1.id, item_ref: 'F1', description: 'חסר סימון מומנט על 2 ברגים בפס N', severity: 'normal', status: 'open', created_at: daysAgo(3) });
 
+    // תוכניות לדוגמה
+    const addPlan = (p, type, rev, status, extra) => db.plans.push({ id: uid(), project_id: p.id, plan_type: type, rev, file_id: '', display_name: `${p.catalog}_${type}_${rev}.pdf`, status,
+      note: '', uploaded_by: 'רוני — מתכנן', created_at: daysAgo(10), ...extra });
+    addPlan(p1, 'production', 'B', 'production', { approved_by: 'דני כהן (לקוח)', approved_at: daysAgo(20) });
+    addPlan(p1, 'terminals', 'A', 'production', { approved_by: 'דני כהן (לקוח)', approved_at: daysAgo(20) });
+    addPlan(p1, 'wiring', 'A', 'production', { approved_by: 'אבי — מנהל ייצור (אישור פנימי)', approved_at: daysAgo(19), internal_approval: true });
+    addPlan(p3, 'production', 'A', 'sent', { sent_at: daysAgo(1), note: 'חד-קווית + חזיתות, 13 דרגות' });
+    addPlan(p3, 'terminals', 'A', 'draft', {});
     [p1, p2, p3].forEach((p) => db.clients.push({ id: uid(), client_name: p.client_name, phone: p.client_phone, digits: p.catalog.slice(-4), catalog: p.catalog, project_name: p.name, active: true, created_at: p.created_at }));
     db.log.push({ id: 1, project_id: p1.id, user_name: 'משה — בודק', action: 'בדיקה הושלמה', details: 'תקין עם הערות', created_at: daysAgo(3) });
     db.log.push({ id: 2, project_id: p2.id, user_name: 'דנה — רכש', action: 'דיווח חוסר', details: 'חסר מפסק ראשי NZMN2-A250', created_at: daysAgo(3) });
@@ -192,6 +201,7 @@
         tests: by(db.tests).sort((a, b) => b.created_at.localeCompare(a.created_at)),
         remarks: by(db.remarks).sort((a, b) => a.created_at.localeCompare(b.created_at)),
         signatures: by(db.signatures),
+        plans: by(db.plans).sort((a, b) => b.created_at.localeCompare(a.created_at)),
         log: by(db.log).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 200),
       });
     },
@@ -213,7 +223,7 @@
     },
     async deleteProject(id) {
       if (user()?.role !== 'admin') throw new Error('אין הרשאה'); const db = load();
-      ['stages', 'work', 'members', 'issues', 'files', 'forms', 'tests', 'remarks', 'signatures', 'log'].forEach((k) => { db[k] = db[k].filter((x) => x.project_id !== id); });
+      ['stages', 'work', 'plans', 'members', 'issues', 'files', 'forms', 'tests', 'remarks', 'signatures', 'log'].forEach((k) => { db[k] = db[k].filter((x) => x.project_id !== id); });
       db.projects = db.projects.filter((p) => p.id !== id); save();
     },
     async setMembers(pid, ids) {
@@ -266,12 +276,17 @@
 
     async listFormTemplates() { return clone(load().formTemplates); },
     async saveFormTemplate(t) { const db = load(); if (t.id) Object.assign(db.formTemplates.find((x) => x.id === t.id), t); else db.formTemplates.push({ id: uid(), active: true, ...t }); save(); },
-    async submitForm(d) { guard(d.project_id); const u = user(); load().forms.push({ id: uid(), created_by: me, created_by_name: u.full_name, created_at: now(), ...d }); log(d.project_id, 'טופס מולא', d.template_name); save(); },
+    async submitForm(d) {
+      guard(d.project_id); const u = user(); const db = load(); db.forms.push({ id: uid(), created_by: me, created_by_name: u.full_name, created_at: now(), ...d });
+      const tpl = db.formTemplates.find((t) => t.id === d.template_id); const p = db.projects.find((x) => x.id === d.project_id);
+      if (tpl && isMgr()) tpl.fields.forEach((f) => { if (f.to_project && d.data[f.key] !== undefined && d.data[f.key] !== '' && d.data[f.key] !== null) p[f.to_project] = f.type === 'number' ? +d.data[f.key] : d.data[f.key]; });
+      log(d.project_id, 'טופס מולא', d.template_name); save();
+    },
 
-    async listTestTemplates() { return clone(load().testTemplates); },
+    async listTestTemplates() { return clone(load().testTemplates).sort((a, b) => (b.is_default ? 1 : 0) - (a.is_default ? 1 : 0)); },
     async saveTestTemplate(t) { const db = load(); if (t.id) Object.assign(db.testTemplates.find((x) => x.id === t.id), t); else db.testTemplates.push({ id: uid(), active: true, ...t }); save(); },
     async createTest(pid, tpl) {
-      guard(pid); const t = { id: uid(), project_id: pid, template_id: tpl.id, template_name: tpl.name, template_snapshot: tpl.items, results: {}, status: 'draft', tester_id: me, tester_name: user().full_name, test_date: now().slice(0, 10), created_at: now() };
+      guard(pid); const t = { id: uid(), project_id: pid, template_id: tpl.id, template_name: tpl.name, template_snapshot: tpl.phases ? { phases: tpl.phases, items: tpl.items, code: tpl.code } : tpl.items, results: {}, status: 'draft', tester_id: me, tester_name: user().full_name, test_date: now().slice(0, 10), created_at: now() };
       load().tests.push(t); log(pid, 'נפתחה בדיקה'); save(); return clone(t);
     },
     async saveTest(id, patch) { const t = load().tests.find((x) => x.id === id); guard(t.project_id); Object.assign(t, patch); if (patch.status === 'completed') log(t.project_id, 'בדיקה הושלמה'); save(); },
@@ -301,6 +316,10 @@
         changes: db.issues.filter((i) => i.project_id === p.id && i.client_visible),
         test: t, remarks: db.remarks.filter((r) => r.project_id === p.id), files,
         signatures: db.signatures.filter((s) => s.project_id === p.id).map(({ kind, signer_name, signed_at }) => ({ kind, signer_name, signed_at })),
+        plans: db.plans.filter((x) => x.project_id === p.id && x.status !== 'draft').map(({ client_signature, ...x }) => x),
+        forms: db.forms.filter((f) => f.project_id === p.id && db.formTemplates.some((t) => t.id === f.template_id && t.client_sign)).map((f) => ({
+          id: f.id, template_name: f.template_name, data: f.data, fields: db.formTemplates.find((t) => t.id === f.template_id).fields, signer_name: f.signer_name,
+          created_at: f.created_at, client_signer: f.client_signer, client_signed_at: f.client_signed_at })),
       });
     },
     async clientSign(cred, kind, name, signature) {
@@ -310,6 +329,44 @@
       db.log.push({ id: Date.now(), project_id: data.project.id, user_name: name + ' (לקוח)', action: 'חתימת לקוח', details: kind, created_at: now() });
       save(); return true;
     },
+    // ---------- תוכניות ----------
+    async uploadPlan(project, file, meta) {
+      guard(project.id); const T = { production: 'תוכנית לייצור', terminals: 'תוכנית מהדקים', wiring: 'תוכנית חיווט', other: 'תוכנית אחרת' };
+      const db = load(); const same = db.plans.filter((x) => x.project_id === project.id && x.plan_type === meta.plan_type);
+      const rev = (meta.rev || '').trim() || String.fromCharCode(65 + same.length);
+      const f = await API.uploadFile(project, '02_design', file, false, { note: T[meta.plan_type] + ' מהדורה ' + rev, stage_no: 2 });
+      const pl = { id: uid(), project_id: project.id, plan_type: meta.plan_type, rev, file_id: f.id, display_name: f.display_name, status: 'draft', note: meta.note || '', uploaded_by: user().full_name, created_at: now() };
+      load().plans.push(pl); log(project.id, 'תוכנית הועלתה', T[meta.plan_type] + ' ' + rev); save(); return clone(pl);
+    },
+    async setPlanStatus(id, status, note) {
+      const db = load(); const pl = db.plans.find((x) => x.id === id); guard(pl.project_id);
+      if (status === 'sent') Object.assign(pl, { status, sent_at: now() });
+      else if (status === 'production') {
+        db.plans.filter((x) => x.project_id === pl.project_id && x.plan_type === pl.plan_type && x.id !== id && x.status === 'production').forEach((x) => { x.status = 'superseded'; });
+        Object.assign(pl, { status, internal_approval: true, approved_by: user().full_name + (note ? ' — ' + note : ''), approved_at: now() });
+      } else pl.status = status;
+      log(pl.project_id, 'תוכנית: ' + status); save();
+    },
+    async clientPlanDecision(cred, planId, decision, name, sig, note) {
+      const data = await API.clientLogin(cred.phone, cred.code, cred.catalog); if (!data) return false;
+      const db = load(); const pl = db.plans.find((x) => x.id === planId && x.project_id === data.project.id);
+      if (!pl || pl.status !== 'sent') throw new Error('התוכנית אינה ממתינה לאישור');
+      if (decision === 'approve') {
+        db.plans.filter((x) => x.project_id === pl.project_id && x.plan_type === pl.plan_type && x.id !== pl.id && x.status === 'production').forEach((x) => { x.status = 'superseded'; });
+        Object.assign(pl, { status: 'production', approved_by: name + ' (לקוח)', approved_at: now(), client_signature: sig, client_note: note || '' });
+      } else {
+        if (!note) throw new Error('נא לפרט את ההערות');
+        Object.assign(pl, { status: 'rejected', client_note: note, approved_by: name + ' (לקוח)', approved_at: now() });
+        db.issues.push({ id: uid(), project_id: pl.project_id, stage_no: 2, kind: 'change', title: 'הלקוח החזיר תוכנית ' + pl.rev, description: note, priority: 'high', status: 'open', client_visible: false, created_by: name + ' (לקוח)', created_at: now() });
+      }
+      save(); return true;
+    },
+    async clientSignForm(cred, formId, name, sig) {
+      const data = await API.clientLogin(cred.phone, cred.code, cred.catalog); if (!data) return false;
+      const f = load().forms.find((x) => x.id === formId && x.project_id === data.project.id); if (!f) throw new Error('טופס לא נמצא');
+      Object.assign(f, { client_signer: name, client_signature: sig, client_signed_at: now() }); save(); return true;
+    },
+
     // ---------- ניהול עובדים ולקוחות (קוד מנהל) ----------
     _adm(code) { if (user()?.role !== 'admin') throw new Error('אין הרשאה — מנהל מערכת בלבד'); if (String(code) !== String(load().admin_code)) throw new Error('קוד מנהל שגוי'); },
     async adminUnlock(code) { API._adm(code); return true; },
@@ -343,7 +400,13 @@
     async clearLocks(code) { API._adm(code); },
     async backupNow(code) { API._adm(code); return 'גיבוי הדגמה'; },
     async projectsMini() { return clone(load().projects.map(({ catalog, name, client_company }) => ({ catalog, name, client_company }))); },
-    async clientFileUrl(cred, fileId) { const f = load().files.find((x) => x.id === fileId); return f ? API.fileUrl(f) : null; },
+    async clientFileUrl(cred, fileId) {
+      const f = load().files.find((x) => x.id === fileId);
+      if (f) return API.fileUrl(f);
+      // תוכנית לדוגמה ללא קובץ: PDF הדגמה
+      const pdf = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\ntrailer<</Root 1 0 R>>';
+      return URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+    },
     resetDemo() { mem = seed(); save(); },
   };
   window.LocalAPI = API;

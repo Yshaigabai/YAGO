@@ -6,10 +6,10 @@
   'use strict';
   const Y = window.__Y;
   const { C, API, S, app, STAGES, ROLES, ST, KIND, IST, PRI, RST, SEV, CONCL, PST, FOLDERS, folderName, esc, fmtD, fmtDT, fmtSize, pill,
-    nowISO, today, clientURL, debounce, num, isMgr, isAdmin, canStage, canTest, pname, toast, guarded, modal, confirmBox, mountSig, sigModal, qrSVG, openFile, shell, route, go, pipe } = Y;
+    nowISO, today, clientURL, debounce, num, isMgr, isAdmin, canStage, canTest, pname, toast, guarded, modal, confirmBox, mountSig, sigModal, qrSVG, openFile, shell, route, go, pipe, renderFormRO, PLAN_TYPES, PLAN_T, PLS } = Y;
 
   const TABS = [
-    ['stages', 'שלבים'], ['issues', 'חוסרים ובעיות'], ['files', 'קבצים ותוכניות'], ['forms', 'טפסים'],
+    ['stages', 'שלבים'], ['plans', 'תוכניות'], ['issues', 'חוסרים ובעיות'], ['files', 'קבצים ותוכניות'], ['forms', 'טפסים'],
     ['test', 'בדיקת לוח'], ['remarks', 'הערות בדיקה'], ['details', 'פרטים וצוות'], ['log', 'יומן'],
   ];
 
@@ -25,7 +25,7 @@
     const p = d.project;
     const openIss = d.issues.filter((i) => i.status !== 'closed').length;
     const openRem = d.remarks.filter((r) => r.status === 'open').length;
-    const cnt = { issues: openIss, remarks: openRem };
+    const cnt = { issues: openIss, remarks: openRem, plans: (d.plans || []).filter((x) => x.status === 'rejected').length };
     const late = p.due_date && p.status === 'active' && p.due_date < today();
     app.innerHTML = `
       <div class="card">
@@ -45,7 +45,7 @@
     app.querySelector('#zip').onclick = () => exportZip(d);
     const sh = app.querySelector('#share'); if (sh) sh.onclick = () => shareClient(p);
     const box = app.querySelector('#tab');
-    const fn = { stages: tabStages, issues: tabIssues, files: tabFiles, forms: tabForms, test: tabTest, remarks: tabRemarks, details: tabDetails, log: tabLog }[tab] || tabStages;
+    const fn = { stages: tabStages, plans: tabPlans, issues: tabIssues, files: tabFiles, forms: tabForms, test: tabTest, remarks: tabRemarks, details: tabDetails, log: tabLog }[tab] || tabStages;
     await fn(box, d);
   }
   const reload = () => route();
@@ -62,7 +62,8 @@
       const actionsRow = `<div class="row" style="margin-top:8px">
           ${forms.map((f) => `<button class="btn s" data-form="${f.id}">📋 ${esc(f.name)}</button>`).join('')}
           ${s.stage_no === 6 ? `<a class="btn s" href="#/p/${p.id}/test">🔍 לבדיקת הלוח</a>` : ''}
-          ${[2, 3].includes(s.stage_no) ? `<button class="btn s" data-up="${s.stage_no === 2 ? '02_design' : '03_changes'}">⬆️ העלאת תוכנית</button>` : ''}
+          ${[2, 3].includes(s.stage_no) ? `<button class="btn s" data-a="plan">📐 העלאת תוכנית</button>` : ''}
+          ${[5, 6].includes(s.stage_no) ? (d.plans || []).filter((x) => x.status === 'production').map((x) => `<button class="btn s" data-plan="${esc(x.id)}">📐 ${esc(PLAN_T[x.plan_type])} ${esc(x.rev)}</button>`).join('') : ''}
           <button class="btn s" data-a="issue">⚠️ דיווח חוסר / בעיה</button>
         </div>`;
       return `<div class="stage ${s.status}" data-no="${s.stage_no}">
@@ -99,6 +100,7 @@
         if (a === 'issue') return issueModal(d.project, { stage_no: no });
         if (a === 'photo') return photoModal(d.project, { stage_no: no, title: 'עדכון לשלב ' + name });
         if (a === 'additem') return addItemModal(d.project, no);
+        if (a === 'plan') return planUploadModal(d.project);
         if (a === 'start') await guarded(() => API.updateStage(d.project.id, no, { status: 'in_progress', started_at: nowISO() }, `התחלת שלב: ${name}`), 'השלב התחיל');
         if (a === 'skip') await guarded(() => API.updateStage(d.project.id, no, { status: 'skipped', completed_at: nowISO() }, 'שלב שינויים: לא נדרש'));
         if (a === 'done') {
@@ -118,6 +120,7 @@
       el.querySelectorAll('[data-form]').forEach((b) => (b.onclick = () => formModal(d.project, ftpl.find((f) => f.id === b.dataset.form))));
       bindWork(el, d, s);
       el.querySelectorAll('[data-up]').forEach((b) => (b.onclick = () => uploadModal(d.project, b.dataset.up)));
+      el.querySelectorAll('[data-plan]').forEach((b) => (b.onclick = () => openPlan(d, (d.plans || []).find((x) => x.id === b.dataset.plan))));
     });
   }
 
@@ -376,51 +379,142 @@
     });
   }
 
-  // ---------- טפסים ----------
-  function formModal(project, tpl, view) {
-    const data = view ? view.data : {};
+  // ---------- טפסים (מנוע מורחב: section / radio / multi / table) ----------
+  function prefillVal(f, p) {
+    if (f.prefill === 'client_project') return [p.client_company, p.name].filter(Boolean).join(' — ');
+    if (f.prefill) return p[f.prefill] ?? '';
+    return f.default ?? '';
+  }
+  function fieldInput(f, p) {
+    const rq = f.required ? ' <b class="req">*</b>' : ''; const v = prefillVal(f, p);
+    switch (f.type) {
+      case 'section': return `<h3 class="fsec">${esc(f.label)}</h3>`;
+      case 'signature': return `<div class="f"><span class="sm mut">${esc(f.label)}${rq}</span><input type="text" name="__signer" placeholder="שם החותם" value="${esc(S.me.full_name)}" style="margin-bottom:6px"><canvas class="sigpad" data-sig="${f.key}"></canvas><button type="button" class="btn s" data-clr="${f.key}">נקה חתימה</button></div>`;
+      case 'checkbox': return `<label class="chk"><input type="checkbox" name="${f.key}"> ${esc(f.label)}${rq}</label>`;
+      case 'textarea': return `<label class="f"><span>${esc(f.label)}${rq}</span><textarea name="${f.key}" ${f.required ? 'required' : ''}>${esc(v)}</textarea></label>`;
+      case 'select': return `<label class="f"><span>${esc(f.label)}${rq}</span><select name="${f.key}"><option value=""></option>${(f.options || []).map((o) => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
+      case 'radio': return `<div class="f"><span class="sm mut">${esc(f.label)}${rq}</span><div class="opts">${(f.options || []).map((o) => `<label class="opt"><input type="radio" name="${f.key}" value="${esc(o)}" ${String(o) === String(v) ? 'checked' : ''}><span>${esc(o)}</span></label>`).join('')}</div></div>`;
+      case 'multi': return `<div class="f"><span class="sm mut">${esc(f.label)}${rq}</span><div class="opts">${(f.options || []).map((o) => `<label class="opt"><input type="checkbox" name="${f.key}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join('')}</div></div>`;
+      case 'table': return `<div class="f ftbl"><span class="sm mut">${esc(f.label)}</span><div class="scroll-x"><table class="t tin"><tr><th></th>${f.cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>
+        ${f.rows.map((r, ri) => `<tr><th>${esc(r)}</th>${f.cols.map((c, ci) => `<td><input type="text" name="${f.key}__${ri}__${ci}"></td>`).join('')}</tr>`).join('')}</table></div></div>`;
+      default: return `<label class="f"><span>${esc(f.label)}${rq}</span><input type="${f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}" step="any" name="${f.key}" value="${esc(v)}" ${f.required ? 'required' : ''}></label>`;
+    }
+  }
+  function formModal(project, tpl) {
     const sigs = {};
-    modal(`<h2>${esc(tpl ? tpl.name : view.template_name)}</h2><p class="sm mut mono">${esc(project.catalog)}</p><form id="ff">
-      ${(tpl ? tpl.fields : (view.fields || Object.keys(data).map((k) => ({ key: k, label: k, type: 'text' })))).map((f) => {
-        const v = data[f.key] ?? ''; const dis = view ? 'disabled' : ''; const rq = f.required ? ' <b class="req">*</b>' : '';
-        if (f.type === 'signature') return view ? (view.signature ? `<div class="f"><span class="sm mut">${esc(f.label)}</span><img class="sigimg" src="${view.signature}"><div class="sm">${esc(view.signer_name || '')}</div></div>` : '')
-          : `<div class="f"><span class="sm mut">${esc(f.label)}${rq}</span><input type="text" name="__signer" placeholder="שם החותם" value="${esc(S.me.full_name)}" style="margin-bottom:6px"><canvas class="sigpad" data-sig="${f.key}"></canvas><button type="button" class="btn s" data-clr="${f.key}">נקה חתימה</button></div>`;
-        if (f.type === 'checkbox') return `<label class="chk"><input type="checkbox" name="${f.key}" ${v ? 'checked' : ''} ${dis}> ${esc(f.label)}${rq}</label>`;
-        if (f.type === 'textarea') return `<label class="f"><span>${esc(f.label)}${rq}</span><textarea name="${f.key}" ${dis} ${f.required ? 'required' : ''}>${esc(v)}</textarea></label>`;
-        if (f.type === 'select') return `<label class="f"><span>${esc(f.label)}${rq}</span><select name="${f.key}" ${dis}><option value=""></option>${(f.options || []).map((o) => `<option ${o === v ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
-        return `<label class="f"><span>${esc(f.label)}${rq}</span><input type="${f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : 'text'}" step="any" name="${f.key}" value="${esc(v)}" ${dis} ${f.required ? 'required' : ''}></label>`;
-      }).join('')}
-      ${view ? `<p class="xs mut">מולא ע"י ${esc(view.created_by_name || pname(view.created_by))} · ${fmtDT(view.created_at)}</p>` : '<button class="btn p">שמירת טופס</button>'}</form>`, (el, close) => {
-      if (view) return;
+    modal(`<h2>${esc(tpl.name)}</h2><p class="sm mut"><span class="mono">${esc(project.catalog)}</span> · ${esc(project.name)}${tpl.client_sign ? ' · <span class="pill info">יישלח לאישור הלקוח בפורטל</span>' : ''}</p>
+      <form id="ff">${tpl.fields.map((f) => fieldInput(f, project)).join('')}<button class="btn p big">שמירת טופס</button></form>`, (el, close) => {
+      el.classList.add('wide');
       el.querySelectorAll('[data-sig]').forEach((c) => { sigs[c.dataset.sig] = mountSig(c); });
       el.querySelectorAll('[data-clr]').forEach((b) => (b.onclick = () => sigs[b.dataset.clr].clear()));
       el.querySelector('#ff').onsubmit = async (e) => {
         e.preventDefault(); const fd = new FormData(e.target); const out = {};
         for (const f of tpl.fields) {
-          if (f.type === 'signature') continue;
-          out[f.key] = f.type === 'checkbox' ? fd.has(f.key) : fd.get(f.key);
-          if (f.required && f.type === 'checkbox' && !out[f.key]) return toast(`חובה לסמן: ${f.label}`, true);
+          if (['signature', 'section'].includes(f.type)) continue;
+          if (f.type === 'checkbox') out[f.key] = fd.has(f.key);
+          else if (f.type === 'multi') out[f.key] = fd.getAll(f.key);
+          else if (f.type === 'table') out[f.key] = f.rows.map((r, ri) => f.cols.map((c, ci) => fd.get(`${f.key}__${ri}__${ci}`) || ''));
+          else out[f.key] = fd.get(f.key) ?? '';
+          if (f.required && (out[f.key] === '' || out[f.key] === false || (Array.isArray(out[f.key]) && !out[f.key].length))) return toast(`חובה למלא: ${f.label}`, true);
         }
         const sigF = tpl.fields.find((f) => f.type === 'signature'); let signature = null;
         if (sigF) { signature = sigs[sigF.key].get(); if (sigF.required && !signature) return toast('נדרשת חתימה', true); }
-        await guarded(() => API.submitForm({ project_id: project.id, template_id: tpl.id, template_name: tpl.name, data: out, signer_name: fd.get('__signer') || S.me.full_name, signature }), 'הטופס נשמר');
+        await guarded(() => API.submitForm({ project_id: project.id, template_id: tpl.id, template_name: tpl.name, data: out, signer_name: fd.get('__signer') || S.me.full_name, signature }), tpl.client_sign ? 'הטופס נשמר ונשלח לאישור הלקוח' : 'הטופס נשמר');
         if (tpl.code === 'F01_ORDER' && out.order_no) await API.updateProject(project.id, { order_no: out.order_no });
         close(); go(`#/p/${project.id}/forms`);
       };
     });
+  }
+  function formViewModal(project, f, tpl) {
+    const fields = tpl ? tpl.fields : Object.keys(f.data || {}).map((k) => ({ key: k, label: k, type: 'text' }));
+    modal(`<h2>${esc(f.template_name)}</h2><p class="xs mut">מולא ע"י ${esc(f.created_by_name || pname(f.created_by))} · ${fmtDT(f.created_at)}</p>
+      <div class="formro">${renderFormRO(fields, f.data)}</div>
+      <div class="sigs2">${f.signature ? `<div><div class="xs mut">חתימת יאגו</div><img class="sigimg" src="${esc(f.signature)}"><b>${esc(f.signer_name || '')}</b></div>` : ''}
+        ${f.client_signature ? `<div><div class="xs mut">אישור לקוח</div><img class="sigimg" src="${esc(f.client_signature)}"><b>${esc(f.client_signer || '')}</b> · ${fmtD(f.client_signed_at)}</div>` : (tpl && tpl.client_sign ? '<div class="pill warn">ממתין לאישור הלקוח בפורטל</div>' : '')}</div>
+      <div class="row" style="margin-top:10px"><a class="btn p" href="#/form/${project.id}/${f.id}">🖨️ הדפסה / PDF</a></div>`, (el) => el.classList.add('wide'));
   }
 
   async function tabForms(box, d) {
     const tpls = (await API.listFormTemplates()).filter((t) => t.active).sort((a, b) => (a.stage_no || 9) - (b.stage_no || 9));
     box.innerHTML = `<div class="card"><h2>מילוי טופס חדש</h2><div class="row">${tpls.map((t) => `<button class="btn" data-t="${t.id}">📋 ${esc(t.name)}<span class="xs mut">${t.stage_no ? ' · ' + STAGES[t.stage_no - 1].name : ''}</span></button>`).join('')}</div></div>
       <div class="card"><h2>טפסים שמולאו (${d.forms.length})</h2>
-      ${d.forms.length ? d.forms.map((f) => `<div class="frow" data-v="${f.id}"><span class="nm"><b>${esc(f.template_name)}</b><br><span class="xs mut">${esc(f.signer_name || '')} · ${fmtDT(f.created_at)}</span></span>
-        ${f.signature ? '<span class="pill ok">✍️ חתום</span>' : ''}<button class="btn s">צפייה</button></div>`).join('') : '<div class="empty">עדיין לא מולאו טפסים</div>'}</div>`;
+      ${d.forms.length ? d.forms.map((f) => { const t = tpls.find((x) => x.id === f.template_id); return `<div class="frow" data-v="${f.id}"><span class="nm"><b>${esc(f.template_name)}</b><br><span class="xs mut">${esc(f.signer_name || '')} · ${fmtDT(f.created_at)}</span></span>
+        ${f.signature ? '<span class="pill ok">✍️ חתום</span>' : ''}${t && t.client_sign ? (f.client_signer ? `<span class="pill ok">✓ לקוח: ${esc(f.client_signer)}</span>` : '<span class="pill warn">ממתין ללקוח</span>') : ''}<button class="btn s">צפייה</button></div>`; }).join('') : '<div class="empty">עדיין לא מולאו טפסים</div>'}</div>`;
     box.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => formModal(d.project, tpls.find((t) => t.id === b.dataset.t))));
-    box.querySelectorAll('[data-v]').forEach((r) => (r.onclick = () => {
-      const f = d.forms.find((x) => x.id === r.dataset.v); const tpl = tpls.find((t) => t.id === f.template_id);
-      formModal(d.project, null, { ...f, fields: tpl ? tpl.fields : null });
-    }));
+    box.querySelectorAll('[data-v]').forEach((r) => (r.onclick = () => { const f = d.forms.find((x) => x.id === r.dataset.v); formViewModal(d.project, f, tpls.find((t) => t.id === f.template_id)); }));
+  }
+  async function viewFormPrint(pid, fid) {
+    shell('dash');
+    const d = await API.getProject(pid); const f = d.forms.find((x) => x.id === fid);
+    const tpl = (await API.listFormTemplates()).find((t) => t.id === f.template_id);
+    const p = d.project;
+    app.innerHTML = `<div class="row noprint" style="margin-bottom:10px"><a class="btn" href="#/p/${pid}/forms">→ חזרה</a><span class="sp"></span><button class="btn p" data-print>🖨️ הדפסה / PDF</button></div>
+      <div class="report">${letterhead(p)}<h1>${esc(f.template_name)} — <span class="mono">${esc(p.catalog)}</span></h1>
+      <table class="t"><tr><th>פרויקט / לוח</th><td>${esc(p.name)}</td><th>לקוח</th><td>${esc(p.client_company || p.client_name || '')}</td></tr></table>
+      <div class="formro print">${renderFormRO(tpl ? tpl.fields : [], f.data)}</div>
+      <div class="sigs"><div><div class="xs mut">מאשר (יאגו)</div>${f.signature ? `<img class="sigimg" src="${esc(f.signature)}">` : ''}<div><b>${esc(f.signer_name || '')}</b></div><div class="xs">${fmtD(f.created_at)}</div></div>
+        <div><div class="xs mut">אישור הלקוח</div>${f.client_signature ? `<img class="sigimg" src="${esc(f.client_signature)}"><div><b>${esc(f.client_signer)}</b></div><div class="xs">${fmtD(f.client_signed_at)}</div>` : '<div class="xs mut">טרם אושר</div>'}</div></div>
+      <div class="foot"><span>${esc(C.COMPANY.name)} · ח.פ ${esc(C.COMPANY.hp)}</span><span>הופק ${fmtDT(nowISO())}</span></div></div>`;
+  }
+
+  // ---------- תוכניות ----------
+  function planUploadModal(project, presetType) {
+    modal(`<h2>📐 העלאת תוכנית</h2><p class="sm mut">${esc(project.catalog)} · נשמרת בתיקיית 02_תכנון בדרייב</p>
+      <label class="f"><span>סוג התוכנית</span><select id="pt">${PLAN_TYPES.map(([k, v]) => `<option value="${k}" ${k === presetType ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+      <label class="f"><span>מהדורה (ריק = הבאה בתור: A, B, C…)</span><input type="text" id="pr" maxlength="10" placeholder="אוטומטי"></label>
+      <label class="f"><span>קובץ (PDF / DWG)</span><input type="file" id="pf" accept=".pdf,.dwg,.dxf,image/*"></label>
+      <label class="f"><span>הערה / מה השתנה</span><input type="text" id="pn"></label>
+      <label class="chk"><input type="checkbox" id="ps" checked> לשלוח מיד לאישור הלקוח בפורטל</label>
+      <div id="pp" class="sm mut"></div><button class="btn p big" id="pok">העלאה</button>`, (el, close) => {
+      el.querySelector('#pok').onclick = async () => {
+        const file = el.querySelector('#pf').files[0]; if (!file) return toast('לא נבחר קובץ', true);
+        const btn = el.querySelector('#pok'); btn.disabled = true; el.querySelector('#pp').textContent = 'מעלה…';
+        try {
+          const pl = await API.uploadPlan(project, file, { plan_type: el.querySelector('#pt').value, rev: el.querySelector('#pr').value, note: el.querySelector('#pn').value });
+          if (el.querySelector('#ps').checked) await API.setPlanStatus(pl.id, 'sent');
+          toast(el.querySelector('#ps').checked ? 'התוכנית הועלתה ונשלחה לאישור הלקוח' : 'התוכנית הועלתה'); close(); go(`#/p/${project.id}/plans`);
+        } catch (e) { toast(e.message, true); btn.disabled = false; el.querySelector('#pp').textContent = ''; }
+      };
+    });
+  }
+  async function openPlan(d, pl) {
+    const f = d.files.find((x) => x.id === pl.file_id);
+    try { const u = f ? await API.fileUrl(f) : await API.clientFileUrl(null, pl.file_id); openFile(u, { display_name: pl.display_name, mime: (f && f.mime) || 'application/pdf' }); } catch (e) { toast(e.message, true); }
+  }
+  async function tabPlans(box, d) {
+    const canPlan = ['admin', 'designer', 'production_manager', 'sales'].includes(S.me.role);
+    const plans = d.plans || [];
+    box.innerHTML = `<div class="row" style="margin-bottom:10px">${canPlan ? '<button class="btn p" id="np">📐 העלאת תוכנית</button>' : ''}<span class="sp"></span>
+      <span class="sm mut">תוכנית שאושרה ע"י הלקוח מסומנת "לייצור" ומופיעה לצוות בשלב הייצור</span></div>
+      ${PLAN_TYPES.map(([k, label]) => {
+        const list = plans.filter((x) => x.plan_type === k);
+        const prod = list.find((x) => x.status === 'production');
+        return `<div class="card"><div class="row"><h2 style="margin:0">${esc(label)}</h2><span class="sp"></span>${prod ? `<span class="pill ok">לייצור: מהדורה ${esc(prod.rev)}</span>` : '<span class="pill">אין מהדורה מאושרת</span>'}
+          ${canPlan ? `<button class="btn s" data-new="${k}">➕ מהדורה</button>` : ''}</div>
+          ${list.length ? list.map((x) => `<div class="frow" data-pl="${esc(x.id)}"><span class="pill mono">${esc(x.rev)}</span><span class="nm">${esc(x.display_name || '')}<br>
+            <span class="xs mut">${esc(x.uploaded_by || '')} · ${fmtDT(x.created_at)}${x.note ? ' · ' + esc(x.note) : ''}</span>
+            ${x.approved_by ? `<br><span class="xs" style="color:${x.status === 'rejected' ? 'var(--bad)' : 'var(--ok)'}">${x.status === 'rejected' ? '↩' : '✓'} ${esc(x.approved_by)} · ${fmtDT(x.approved_at)}${x.client_note ? ' — ' + esc(x.client_note) : ''}</span>` : ''}</span>
+            ${pill(PLS[x.status])}<button class="btn s" data-a="open">📄</button>
+            ${canPlan && x.status === 'draft' ? '<button class="btn s a" data-a="send">שליחה ללקוח</button>' : ''}
+            ${canPlan && ['draft', 'sent', 'rejected'].includes(x.status) ? '<button class="btn s" data-a="prod">אישור פנימי לייצור</button>' : ''}
+            ${canPlan && x.status === 'sent' ? '<button class="btn s" data-a="draft">ביטול שליחה</button>' : ''}</div>`).join('') : '<div class="empty sm">לא הועלו תוכניות</div>'}</div>`;
+      }).join('')}`;
+    const np = box.querySelector('#np'); if (np) np.onclick = () => planUploadModal(d.project);
+    box.querySelectorAll('[data-new]').forEach((b) => (b.onclick = () => planUploadModal(d.project, b.dataset.new)));
+    box.querySelectorAll('[data-pl]').forEach((row) => {
+      const pl = plans.find((x) => x.id === row.dataset.pl);
+      row.querySelectorAll('[data-a]').forEach((b) => (b.onclick = async () => {
+        const a = b.dataset.a;
+        if (a === 'open') return openPlan(d, pl);
+        if (a === 'send') await guarded(() => API.setPlanStatus(pl.id, 'sent'), 'נשלח לאישור הלקוח');
+        if (a === 'draft') await guarded(() => API.setPlanStatus(pl.id, 'draft'));
+        if (a === 'prod') {
+          const ok = await confirmBox(`לסמן את ${PLAN_T[pl.plan_type]} מהדורה ${pl.rev} כ"לייצור" בלי חתימת לקוח בפורטל? (למשל אישור שהתקבל במייל)`); if (!ok) return;
+          await guarded(() => API.setPlanStatus(pl.id, 'production', 'אישור פנימי'), 'סומן לייצור');
+        }
+        reload();
+      }));
+    });
   }
 
   // ---------- בדיקת לוח ----------
@@ -437,8 +531,8 @@
     if (draft) return testEditor(box, d, draft);
     const tpls = (await API.listTestTemplates()).filter((t) => t.active);
     box.innerHTML = `
-      ${canTest() ? `<div class="card"><h2>בדיקה חדשה</h2><div class="row"><select id="tt" style="flex:1">${tpls.map((t) => `<option value="${t.id}">${esc(t.name)} (${t.items.length} סעיפים)</option>`).join('')}</select>
-        <button class="btn p" id="ts">▶ התחלת בדיקה</button></div><p class="sm mut">הבדיקה מתבצעת לפי קובץ הבדיקה שנבחר. ניתן לערוך תבניות בדף הניהול.</p></div>` : ''}
+      ${canTest() ? `<div class="card"><h2>בדיקה חדשה</h2><div class="row"><select id="tt" style="flex:1">${tpls.map((t) => `<option value="${t.id}">${esc(t.name)} (${t.items.length} סעיפים${t.phases ? ', ' + t.phases.length + ' שלבים' : ''})</option>`).join('')}</select>
+        <button class="btn p" id="ts">▶ התחלת בדיקה</button></div><p class="sm mut">טופס T303: בדיקה אחת שממולאת ב-3 שלבים — בסיום ההרכבה, בסיום החיווט ובבדיקה הסופית. ניתן לפתוח אותה כבר בשלב הייצור.</p></div>` : ''}
       <div class="card"><h2>בדיקות שהושלמו</h2>${done.length ? done.map((t) => `<div class="frow"><span class="nm"><b>${esc(t.template_name || 'בדיקת לוח')}</b><br><span class="xs mut">${fmtD(t.test_date)} · ${esc(t.tester_name || '')}</span></span>
         ${pill(CONCL[t.conclusion] || ['—', ''])}${t.client_signature ? '<span class="pill ok">✍️ לקוח אישר</span>' : ''}
         <a class="btn s p" href="#/report/${d.project.id}/${t.id}">📄 דוח</a></div>`).join('') : '<div class="empty">טרם בוצעה בדיקה</div>'}</div>`;
@@ -446,12 +540,94 @@
     if (ts) ts.onclick = async () => {
       const tpl = tpls.find((t) => t.id === box.querySelector('#tt').value);
       await guarded(() => API.createTest(d.project.id, tpl));
-      const st = d.stages[5]; if (st.status === 'pending') await API.updateStage(d.project.id, 6, { status: 'in_progress', started_at: nowISO() }, 'התחלת שלב: בדיקות');
+      const st = d.stages[5]; if (!tpl.phases && st.status === 'pending') await API.updateStage(d.project.id, 6, { status: 'in_progress', started_at: nowISO() }, 'התחלת שלב: בדיקות');
       reload();
     };
   }
 
+  function phaseEditor(box, d, t) {
+    const snap = t.template_snapshot; const items = snap.items; const phases = snap.phases;
+    const R = t.results || {}; t.results = R; R._phases = R._phases || {};
+    const editable = canTest();
+    const appl = (i, ph) => !(i.skip || []).includes(ph);
+    const firstOpen = (phases.find((ph) => !R._phases[ph.key]) || phases[phases.length - 1]).key;
+    let cur = S.testPhase && S.testPhaseTest === t.id && phases.some((p) => p.key === S.testPhase) ? S.testPhase : firstOpen;
+    const save = debounce(() => API.saveTest(t.id, { results: R, test_date: t.test_date }).catch((e) => toast('שמירה נכשלה: ' + e.message, true)), 600);
+    const st = (ph) => { const a = items.filter((i) => appl(i, ph)); return { total: a.length, done: a.filter((i) => R[i.id]?.[ph]).length, fail: a.filter((i) => R[i.id]?.[ph] === 'fail').length }; };
+    const MK = { pass: '✓', fail: '✗', na: '—' };
+    const chip = (i, ph) => (!appl(i, ph.key) ? `<span class="ph skip" title="${esc(ph.label)}: לא רלוונטי"></span>` : `<span class="ph ${R[i.id]?.[ph.key] || ''}" title="${esc(ph.label)}">${MK[R[i.id]?.[ph.key]] || ''}</span>`);
+    const sections = [...new Set(items.map((i) => i.section))];
+    const draw = () => {
+      const phase = phases.find((p) => p.key === cur); const isFinal = cur === phases[phases.length - 1].key; const s0 = st(cur); const signed = R._phases[cur];
+      box.innerHTML = `<div class="card phbar"><div class="row"><b>🔍 ${esc(t.template_name)}</b><span class="pill warn">נשמר אוטומטית</span><span class="sp"></span>
+          <span class="sm">תאריך <input type="date" id="tdt" value="${t.test_date || today()}" style="width:auto" ${editable ? '' : 'disabled'}></span></div>
+        <div class="phtabs">${phases.map((ph) => { const x = st(ph.key); const sg = R._phases[ph.key]; return `<button class="phtab ${ph.key === cur ? 'on' : ''} ${sg ? 'signed' : ''}" data-ph="${ph.key}">
+          <b>${sg ? '✓ ' : ''}${esc(ph.label)}</b><small>${x.done}/${x.total}${x.fail ? ` · <span style="color:var(--bad)">${x.fail} ✗</span>` : ''}</small>${sg ? `<small>${esc(sg.by)} · ${fmtD(sg.at)}</small>` : ''}</button>`; }).join('')}</div>
+        ${editable ? `<div class="row" style="margin-top:8px"><button class="btn s" id="allok">✓ סמן את הנותרים כתקין (${esc(phase.label)})</button><span class="sp"></span>
+          ${isFinal ? '<button class="btn a" id="fin">✓ סיום הבדיקה וחתימה</button>' : `<button class="btn p" id="phdone">${signed ? 'עדכון חתימת שלב' : '✓ סיום שלב ' + esc(phase.label)}</button>`}</div>` : ''}
+        <div class="xs mut" style="margin-top:4px">עמודות: ${phases.map((p) => esc(p.label)).join(' · ')} — משבצת אפורה = לא רלוונטי לשלב</div></div>
+        ${sections.map((sec) => `<div class="card"><h3>${esc(sec)}</h3>${items.filter((i) => i.section === sec).map((i) => {
+          const r = R[i.id] || {}; const ok = appl(i, cur); const res = r[cur];
+          const fieldVal = r.value ?? (i.prefill ? (d.project[i.prefill] || '') : '');
+          return `<div class="titem ph3" data-i="${esc(i.id)}"><span class="id">${esc(i.id)}</span>
+            <div>${esc(i.text)}${i.field || i.type === 'value' ? `<div class="val" style="margin-top:4px"><input type="text" class="fv" value="${esc(fieldVal)}" placeholder="${esc(i.field || 'ערך')}" ${editable ? '' : 'disabled'}><span class="sm">${esc(i.unit || '')}</span>${i.type === 'value' ? `<span class="xs mut">${i.max != null ? 'מקס׳ ' + i.max : ''}${i.min != null ? ' מינ׳ ' + i.min : ''}</span>` : ''}</div>` : ''}
+              <div class="chips">${phases.map((ph) => chip(i, ph)).join('')}</div></div>
+            <div class="ctl">${ok ? `<span class="seg">${[['pass', '✓'], ['fail', '✗'], ['na', 'N/A']].map(([k, l]) => `<button type="button" data-r="${k}" class="${k} ${res === k ? 'on' : ''}" ${editable ? '' : 'disabled'}>${l}</button>`).join('')}</span>` : '<span class="xs mut">לא רלוונטי לשלב זה</span>'}</div>
+            <input type="text" class="note" placeholder="${res === 'fail' ? 'תיאור הליקוי (ייפתח כהערה לתיקון)' : 'הערה'}" value="${esc(r.note || '')}" ${res === 'fail' || r.note ? '' : 'hidden'} ${editable ? '' : 'disabled'}></div>`;
+        }).join('')}</div>`).join('')}`;
+      box.querySelector('#tdt').onchange = (e) => { t.test_date = e.target.value; save(); };
+      box.querySelectorAll('[data-ph]').forEach((b) => (b.onclick = () => { cur = b.dataset.ph; S.testPhase = cur; S.testPhaseTest = t.id; draw(); }));
+      box.querySelectorAll('.titem').forEach((el) => {
+        const it = items.find((x) => x.id === el.dataset.i); const note = el.querySelector('.note');
+        const setR = (res) => { R[it.id] = { ...(R[it.id] || {}), [cur]: res }; el.querySelectorAll('[data-r]').forEach((b) => b.classList.toggle('on', b.dataset.r === res));
+          note.hidden = !(res === 'fail' || note.value); if (res === 'fail') note.focus();
+          el.querySelector('.chips').innerHTML = phases.map((ph) => chip(it, ph)).join(''); save(); updTabs(); };
+        el.querySelectorAll('[data-r]').forEach((b) => (b.onclick = () => setR(b.dataset.r)));
+        const fv = el.querySelector('.fv');
+        if (fv) fv.oninput = () => { R[it.id] = { ...(R[it.id] || {}), value: fv.value }; if (it.type === 'value' && appl(it, cur)) { const ev = evalValue(it, fv.value); if (ev) return setR(ev); } save(); };
+        note.oninput = () => { R[it.id] = { ...(R[it.id] || {}), note: note.value }; save(); };
+      });
+      const updTabs = () => box.querySelectorAll('[data-ph]').forEach((b) => { const x = st(b.dataset.ph); b.querySelector('small').innerHTML = `${x.done}/${x.total}${x.fail ? ` · <span style="color:var(--bad)">${x.fail} ✗</span>` : ''}`; });
+      const allok = box.querySelector('#allok');
+      if (allok) allok.onclick = () => { items.forEach((i) => { if (appl(i, cur) && !R[i.id]?.[cur] && i.type !== 'value') R[i.id] = { ...(R[i.id] || {}), [cur]: 'pass' }; }); save(); draw(); };
+      const pd = box.querySelector('#phdone');
+      if (pd) pd.onclick = () => finishPhase(d, t, items, R, phase, appl);
+      const fin = box.querySelector('#fin');
+      if (fin) fin.onclick = () => {
+        const unsigned = phases.slice(0, -1).filter((p) => !R._phases[p.key]).map((p) => p.label);
+        finishTest(d, t, items.filter((i) => appl(i, cur)), R, { key: cur, label: phase.label, unsigned });
+      };
+    };
+    draw();
+  }
+
+  function finishPhase(d, t, items, R, phase, appl) {
+    const list = items.filter((i) => appl(i, phase.key));
+    const missing = list.filter((i) => !R[i.id]?.[phase.key]); const fails = list.filter((i) => R[i.id]?.[phase.key] === 'fail');
+    modal(`<h2>✓ סיום שלב ${esc(phase.label)}</h2>
+      ${missing.length ? `<p style="color:var(--bad)">⚠️ ${missing.length} סעיפים לא סומנו בשלב זה: ${missing.map((i) => i.id).join(', ')}</p>` : '<p>כל הסעיפים בשלב סומנו.</p>'}
+      <p>${fails.length ? `<b>${fails.length}</b> ליקויים ייפתחו כהערות לתיקון (עמוד הליקויים בטופס).` : 'לא נמצאו ליקויים בשלב זה.'}</p>
+      <label class="f"><span>שם הבודק בשלב</span><input type="text" id="pn" value="${esc(S.me.full_name)}"></label>
+      <button class="btn p big" id="pok">חתימת שלב ${esc(phase.label)}</button>`, (el, close) => {
+      el.querySelector('#pok').onclick = async () => {
+        el.querySelector('#pok').disabled = true;
+        await guarded(async () => {
+          for (const i of fails) {
+            const ref = `${i.id} (${phase.label})`;
+            if (!d.remarks.some((r) => r.test_id === t.id && r.item_ref === ref))
+              await API.saveRemark({ project_id: d.project.id, test_id: t.id, item_ref: ref, description: R[i.id].note || i.text, severity: 'normal', status: 'open' });
+          }
+          R._phases[phase.key] = { by: el.querySelector('#pn').value.trim() || S.me.full_name, at: nowISO() };
+          await API.saveTest(t.id, { results: R, test_date: t.test_date || today() });
+          await API.log(d.project.id, 'בדיקת לוח: שלב ' + phase.label + ' נחתם', fails.length ? fails.length + ' ליקויים' : 'תקין');
+        }, `שלב ${phase.label} נחתם ✓`);
+        close(); reload();
+      };
+    });
+  }
+
   function testEditor(box, d, t) {
+    if (isPhased(t)) return phaseEditor(box, d, t);
     const items = t.template_snapshot || []; const R = t.results || {};
     const sections = [...new Set(items.map((i) => i.section))];
     const save = debounce(() => API.saveTest(t.id, { results: R, test_date: t.test_date }).catch((e) => toast('שמירה נכשלה: ' + e.message, true)), 600);
@@ -485,11 +661,13 @@
     if (fin) fin.onclick = () => finishTest(d, t, items, R);
   }
 
-  function finishTest(d, t, items, R) {
-    const missing = items.filter((i) => !R[i.id]?.result);
-    const fails = items.filter((i) => R[i.id]?.result === 'fail');
+  function finishTest(d, t, items, R, ph) {
+    const res = (i) => (ph ? R[i.id]?.[ph.key] : R[i.id]?.result);
+    const missing = items.filter((i) => !res(i));
+    const fails = items.filter((i) => res(i) === 'fail');
     const sugg = fails.length ? 'pass_remarks' : 'pass';
     modal(`<h2>סיום בדיקה וחתימת בודק</h2>
+      ${ph && ph.unsigned.length ? `<p style="color:var(--warn)">⚠️ שלבים שלא נחתמו: ${ph.unsigned.map(esc).join(', ')}</p>` : ''}
       ${missing.length ? `<p style="color:var(--bad)">⚠️ ${missing.length} סעיפים לא סומנו: ${missing.map((i) => i.id).join(', ')}</p>` : ''}
       <p>${fails.length ? `נמצאו <b>${fails.length}</b> ליקויים — ייפתחו אוטומטית כהערות לתיקון.` : 'לא נמצאו ליקויים.'}</p>
       <label class="f"><span>מסקנה</span><select id="fc">${Object.entries(CONCL).map(([k, v]) => `<option value="${k}" ${k === sugg ? 'selected' : ''}>${v[0]}</option>`).join('')}</select></label>
@@ -505,9 +683,11 @@
         el.querySelector('#fok').disabled = true;
         await guarded(async () => {
           for (const i of fails) {
-            if (!d.remarks.some((r) => r.test_id === t.id && r.item_ref === i.id))
-              await API.saveRemark({ project_id: d.project.id, test_id: t.id, item_ref: i.id, description: R[i.id].note || i.text, severity: 'normal', status: 'open' });
+            const ref = ph ? `${i.id} (${ph.label})` : i.id;
+            if (!d.remarks.some((r) => r.test_id === t.id && r.item_ref === ref))
+              await API.saveRemark({ project_id: d.project.id, test_id: t.id, item_ref: ref, description: R[i.id].note || i.text, severity: 'normal', status: 'open' });
           }
+          if (ph) R._phases[ph.key] = { by: el.querySelector('#fn').value, at: nowISO() };
           await API.saveTest(t.id, { results: R, status: 'completed', conclusion: el.querySelector('#fc').value, summary: el.querySelector('#fsm').value,
             tester_name: el.querySelector('#fn').value, tester_signature: img, completed_at: nowISO(), test_date: t.test_date || today() });
           if (el.querySelector('#fst').checked) await API.updateStage(d.project.id, 6, { status: 'done', completed_at: nowISO() }, 'סיום שלב: בדיקות');
@@ -564,7 +744,7 @@
     ['client_phone', 'טלפון לקוח (לכניסה לאפליקציה)', 'tel', true], ['client_email', 'אימייל לקוח', 'email'], ['site', 'אתר / כתובת', 'text'],
     ['panel_type', 'סוג לוח', 'list:לוח חלוקה ראשי LV|לוח משנה|לוח בקרה ופיקוד|לוח קבלים APFC|לוח MV|לוח סולארי AC|לוח מנועים MCC|אחר'],
     ['rated_current', 'זרם נקוב In (A)', 'number'], ['icw_ka', 'Icw (kA)', 'number'], ['ip_rating', 'דרגת הגנה IP', 'text'],
-    ['enclosure', 'מבנה', 'text'], ['standard', 'תקן', 'text'], ['order_no', 'מספר הזמנת לקוח', 'text'], ['due_date', 'מועד אספקה', 'date'],
+    ['enclosure', 'מבנה', 'text'], ['standard', 'תקן', 'text'], ['form_sep', 'רמת מידור', 'list:Form1|Form2a|Form2b|Form3a|Form3b|Form4a|Form4b'], ['order_no', 'מספר הזמנת לקוח', 'text'], ['due_date', 'מועד אספקה', 'date'],
   ];
   function pfieldsHTML(p) {
     return `<div class="grid g3">${PFIELDS.map(([k, l, t, req]) => {
@@ -644,18 +824,58 @@
   // =================================================================
   //  דוח בדיקה (לצוות וללקוח)
   // =================================================================
+  function letterhead(p) {
+    const logo = C.COMPANY.logo ? `<img src="${esc(C.COMPANY.logo)}" alt="">` : '<div class="logo">YG</div>';
+    return `<div class="lh">${logo}<div style="flex:1"><div style="font-weight:800;font-size:16px;color:var(--g)">${esc(C.COMPANY.name)}</div>
+        <div class="xs mut">ח.פ ${esc(C.COMPANY.hp)} · ${esc(C.COMPANY.address)}${C.COMPANY.phone ? ' · ' + esc(C.COMPANY.phone) : ''}${C.COMPANY.email ? ' · ' + esc(C.COMPANY.email) : ''}</div>
+        <div class="xs mut">${esc(C.COMPANY.license_note)}</div></div>
+        <div style="width:80px">${qrSVG(clientURL(p.catalog), 2)}</div></div>`;
+  }
+  const isPhased = (t) => t && t.template_snapshot && !Array.isArray(t.template_snapshot) && Array.isArray(t.template_snapshot.phases);
+
+  function reportT303(p, t, remarks) {
+    const snap = t.template_snapshot; const items = snap.items; const phases = snap.phases; const R = t.results || {}; const PH = R._phases || {};
+    const sections = [...new Set(items.map((i) => i.section))];
+    const mark = { pass: '✓', fail: '✗', na: '—' };
+    const cell = (i, ph) => ((i.skip || []).includes(ph.key) ? '<td class="gray"></td>' : `<td class="c ${R[i.id]?.[ph.key] || ''}">${mark[R[i.id]?.[ph.key]] || ''}</td>`);
+    const rems = remarks || [];
+    const rows = Math.max(10, rems.length);
+    return `<div class="report t303">${letterhead(p)}
+      <div class="row" style="justify-content:space-between"><h1 style="margin:0">טופס (T303) בקרת איכות — בדיקה בתהליך ובדיקה סופית</h1><span class="xs mut">מבוסס על ת"י / IEC 61439-1&2 סעיף 11</span></div>
+      <h2>א. פרטי פרויקט</h2>
+      <table class="t"><tr><th>שם מזמין</th><td>${esc(p.client_company || p.client_name || '')}</td><th>שם הלוח</th><td>${esc(p.name)}</td></tr>
+        <tr><th>שם הפרויקט</th><td>${esc(p.site || p.name)}</td><th>מספר עבודה</th><td class="mono">${esc(p.catalog)}</td></tr>
+        <tr><th>In / Icw / IP / Form</th><td>${p.rated_current ? p.rated_current + 'A' : '—'} / ${p.icw_ka ? p.icw_ka + 'kA' : '—'} / ${esc(p.ip_rating || '—')} / ${esc(p.form_sep || '—')}</td><th>מבנה</th><td>${esc(p.enclosure || '')}</td></tr></table>
+      <h2>ב. פרטי הבדיקה</h2>
+      <table class="t grid303"><tr><th style="width:34px">מס</th><th>פרוט</th>${phases.map((ph) => `<th style="width:52px">${esc(ph.label)}</th>`).join('')}<th style="width:22%">הערות</th></tr>
+        ${sections.map((sec) => `<tr class="sec"><td colspan="${3 + phases.length}">${esc(sec)}</td></tr>${items.filter((i) => i.section === sec).map((i) => {
+          const r = R[i.id] || {}; const v = r.value || (i.prefill ? p[i.prefill] || '' : '');
+          return `<tr><td class="mono">${esc(i.id)}</td><td>${esc(i.text)}${v ? ` <b class="mono">[${esc(v)}${i.unit ? ' ' + esc(i.unit) : ''}]</b>` : ''}</td>${phases.map((ph) => cell(i, ph)).join('')}<td>${esc(r.note || '')}</td></tr>`;
+        }).join('')}`).join('')}
+        <tr><td colspan="2"><b>חתימת שלב</b></td>${phases.map((ph) => `<td class="xs">${PH[ph.key] ? esc(PH[ph.key].by) + '<br>' + fmtD(PH[ph.key].at) : ''}</td>`).join('')}<td></td></tr></table>
+      <p><b>מסקנה: </b><span class="${t.conclusion === 'fail' ? 'res-fail' : 'res-pass'}">${esc((CONCL[t.conclusion] || ['בתהליך'])[0])}</span>${t.summary ? ' — ' + esc(t.summary) : ''}</p>
+      <div class="sigs">
+        <div><div class="xs mut">שם וחתימת הבודק</div>${t.tester_signature ? `<img class="sigimg" src="${esc(t.tester_signature)}">` : ''}<div><b>${esc(t.tester_name || '')}</b></div><div class="xs">תאריך הבדיקה: ${fmtD(t.completed_at || t.test_date)}</div></div>
+        <div><div class="xs mut">אישור קבלה — לקוח</div>${t.client_signature ? `<img class="sigimg" src="${esc(t.client_signature)}"><div><b>${esc(t.client_signer || '')}</b></div><div class="xs">${fmtD(t.client_signed_at)}</div>` : '<div class="xs mut">טרם נחתם</div>'}</div>
+      </div>
+      <div class="pgbreak"></div>
+      <h2>ג. פרטי הליקויים</h2>
+      <table class="t"><tr><th>שם הפרויקט</th><td>${esc(p.name)}</td><th>מספר עבודה</th><td class="mono">${esc(p.catalog)}</td></tr></table>
+      <table class="t grid303" style="margin-top:8px"><tr><th style="width:34px">מס'</th><th>תיאור הליקוי</th><th style="width:22%">תוקן ע"י</th><th style="width:22%">בדק</th></tr>
+        ${Array.from({ length: rows }, (_, k) => { const r = rems[k]; return `<tr><td>${k + 1}</td><td>${r ? (r.item_ref ? `<span class="mono">${esc(r.item_ref)}</span> ` : '') + esc(r.description) + (r.fix_note ? `<div class="xs">🔧 ${esc(r.fix_note)}</div>` : '') : ''}</td>
+          <td>${r && r.fixed_by ? esc(r.fixed_by) + '<div class="xs">' + fmtD(r.fixed_at) + '</div>' : ''}</td><td>${r && r.verified_by ? esc(r.verified_by) + '<div class="xs">' + fmtD(r.verified_at) + '</div>' : ''}</td></tr>`; }).join('')}</table>
+      <div class="foot"><span>${esc(C.COMPANY.name)} · ח.פ ${esc(C.COMPANY.hp)} · טופס T303</span><span>הופק ${fmtDT(new Date().toISOString())}</span></div>
+    </div>`;
+  }
+
   function reportHTML(p, t, remarks) {
+    if (isPhased(t)) return reportT303(p, t, remarks);
     const items = t.template_snapshot || []; const R = t.results || {};
     const sections = [...new Set(items.map((i) => i.section))];
     const resTxt = { pass: ['תקין', 'res-pass'], fail: ['לא תקין', 'res-fail'], na: ['לא רלוונטי', 'res-na'] };
     const rems = remarks || [];
     const cnt = (k) => items.filter((i) => R[i.id]?.result === k).length;
-    const logo = C.COMPANY.logo ? `<img src="${esc(C.COMPANY.logo)}" alt="">` : '<div class="logo">YG</div>';
-    return `<div class="report">
-      <div class="lh">${logo}<div style="flex:1"><div style="font-weight:800;font-size:16px;color:var(--g)">${esc(C.COMPANY.name)}</div>
-        <div class="xs mut">ח.פ ${esc(C.COMPANY.hp)} · ${esc(C.COMPANY.address)}${C.COMPANY.phone ? ' · ' + esc(C.COMPANY.phone) : ''}${C.COMPANY.email ? ' · ' + esc(C.COMPANY.email) : ''}</div>
-        <div class="xs mut">${esc(C.COMPANY.license_note)}</div></div>
-        <div style="width:80px">${qrSVG(clientURL(p.catalog), 2)}</div></div>
+    return `<div class="report">${letterhead(p)}
       <h1>דוח בדיקה שגרתית ללוח חשמל — ${esc(p.catalog)}</h1>
       <table class="t"><tr><th>פרויקט / לוח</th><td>${esc(p.name)}</td><th>מספר קיטלוג</th><td class="mono">${esc(p.catalog)}</td></tr>
         <tr><th>לקוח</th><td>${esc(p.client_company || '')} ${esc(p.client_name || '')}</td><th>אתר</th><td>${esc(p.site || '')}</td></tr>
@@ -876,6 +1096,6 @@
     if (r) r.onclick = async () => { if (await confirmBox('לאפס את כל נתוני ההדגמה?')) { API.resetDemo(); await API.signOut(); S.me = null; location.hash = '#/login'; location.reload(); } };
   }
 
-  Y.register({ viewProject, viewNew, viewReport, viewQR, viewAdmin, reportHTML });
+  Y.register({ viewProject, viewNew, viewReport, viewQR, viewAdmin, reportHTML, viewFormPrint });
   Y.boot();
 })();

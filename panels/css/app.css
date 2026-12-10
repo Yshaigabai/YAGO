@@ -300,3 +300,44 @@ table.edit td[data-l="פעיל"]{text-align:center}
 .auth-bg svg{opacity:.8}
 .hero2 .lg{filter:drop-shadow(0 8px 14px rgba(68,192,31,.18))}
 .fld .codein:placeholder-shown{direction:rtl;text-align:right;letter-spacing:normal;font-family:inherit}
+
+/* =================== טפסים מורחבים =================== */
+.modal.wide{width:min(860px,100%)}
+.fsec{margin:18px 0 8px;padding:6px 10px;background:var(--g3);color:var(--g);border-radius:8px;font-size:15px}
+.opts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.opt{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-size:14px}
+.opt input{width:18px;height:18px;accent-color:var(--g);margin:0}
+.opt:has(input:checked){border-color:var(--g2);background:var(--g3)}
+.tin td,.tin th{padding:3px}.tin input{min-height:34px;padding:4px 6px;font-size:13px;min-width:90px}
+.frow2{display:grid;grid-template-columns:minmax(140px,34%) 1fr;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.frow2 .lbl{color:var(--mut)}.frow2 .val{font-weight:600}
+.opts-ro .opt{cursor:default;padding:2px 8px;margin:2px;font-size:13px;color:var(--mut)}
+.opts-ro .opt.on{color:var(--g);border-color:var(--g2);background:var(--g3);font-weight:700}
+.ftbl{margin:8px 0}
+.sigs2{display:flex;gap:20px;flex-wrap:wrap;margin-top:10px}
+.formro.print .frow2{font-size:12px;padding:3px 0}
+/* =================== תוכניות =================== */
+.plan{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;background:#fff}
+.plan.sent{border-color:var(--acc);box-shadow:0 0 0 3px rgba(242,182,50,.15)}
+.plan.production{border-color:#bfe6cc}
+/* =================== בדיקה ב-3 שלבים =================== */
+.phbar{position:sticky;top:58px;z-index:5}
+.phtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.phtab{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:8px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.phtab b{font-size:15px}.phtab small{font-size:12px;color:var(--mut)}
+.phtab.on{border-color:var(--g);background:var(--g3)}
+.phtab.signed b{color:var(--ok)}
+.titem.ph3{grid-template-columns:46px 1fr auto}
+.chips{display:flex;gap:4px;margin-top:6px}
+.ph{width:26px;height:22px;border-radius:6px;border:1px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:800;background:#fff;color:var(--mut)}
+.ph.pass{background:var(--ok);color:#fff;border-color:var(--ok)}.ph.fail{background:var(--bad);color:#fff;border-color:var(--bad)}.ph.na{background:#eef1f0}
+.ph.skip{background:repeating-linear-gradient(45deg,#d9dfdc 0 4px,#eef1f0 4px 8px)}
+@media (max-width:600px){.titem.ph3{grid-template-columns:40px 1fr}.titem.ph3 .ctl{grid-column:1/3}}
+/* דוח T303 */
+.grid303 td,.grid303 th{border:1px solid #9aa9a3!important;padding:4px 6px!important}
+.grid303 tr.sec td{background:#eef4f1;font-weight:700}
+.grid303 td.c{text-align:center;font-weight:800;font-size:14px}
+.grid303 td.c.pass{color:var(--ok)}.grid303 td.c.fail{color:var(--bad)}.grid303 td.c.na{color:var(--mut)}
+.grid303 td.gray{background:#c9cfcc}
+.pgbreak{height:18px}
+@media print{.pgbreak{page-break-after:always;height:0}.report.t303{font-size:11px}}

@@ -30,6 +30,9 @@
   const CONCL = { pass: ['תקין', 'ok'], pass_remarks: ['תקין עם הערות', 'warn'], fail: ['לא תקין', 'bad'] };
   const PST = { active: ['פעיל', 'g'], on_hold: ['מושהה', 'warn'], shipped: ['נשלח', 'ok'], archived: ['בארכיון', ''] };
   const FOLDERS = C.FOLDERS;
+  const PLAN_TYPES = (window.YAGO_TEMPLATES && window.YAGO_TEMPLATES.PLAN_TYPES) || [];
+  const PLAN_T = Object.fromEntries(PLAN_TYPES.map(([k, v]) => [k, v]));
+  const PLS = { draft: ['טיוטה', ''], sent: ['ממתין לאישור לקוח', 'warn'], production: ['מאושר — לייצור', 'ok'], rejected: ['הוחזר עם הערות', 'bad'], superseded: ['הוחלף', ''] };
   const folderName = (code) => (FOLDERS.find((f) => f[0] === code) || [code, code])[1];
 
   // ---------- עזרים ----------
@@ -106,6 +109,26 @@
     });
   }
 
+  // ---------- תצוגת טופס (קריאה בלבד) — משותף לצוות וללקוח ----------
+  function renderFormRO(fields, data) {
+    data = data || {};
+    return (fields || []).map((f) => {
+      const v = data[f.key];
+      if (f.type === 'section') return `<h3 class="fsec">${esc(f.label)}</h3>`;
+      if (f.type === 'signature') return '';
+      if (f.type === 'table') {
+        const t = Array.isArray(v) ? v : [];
+        return `<div class="ftbl"><div class="sm mut">${esc(f.label)}</div><div class="scroll-x"><table class="t"><tr><th></th>${f.cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr>
+          ${f.rows.map((r, ri) => `<tr><th>${esc(r)}</th>${f.cols.map((c, ci) => `<td>${esc((t[ri] || [])[ci] || '')}</td>`).join('')}</tr>`).join('')}</table></div></div>`;
+      }
+      if (f.type === 'radio' || f.type === 'multi') {
+        const sel = Array.isArray(v) ? v : (v ? [v] : []);
+        return `<div class="frow2"><span class="lbl">${esc(f.label)}</span><span class="opts-ro">${(f.options || []).map((o) => `<span class="opt ${sel.includes(o) ? 'on' : ''}">${sel.includes(o) ? '☑' : '☐'} ${esc(o)}</span>`).join('')}</span></div>`;
+      }
+      const shown = f.type === 'checkbox' ? (v ? '☑ כן' : '☐') : (v === undefined || v === null || v === '' ? '—' : f.type === 'date' ? fmtD(v) : String(v));
+      return `<div class="frow2"><span class="lbl">${esc(f.label)}</span><span class="val">${esc(shown)}</span></div>`;
+    }).join('');
+  }
   function openFile(url, f) {
     if (/^image\//.test(f.mime || '') || f.thumb) {
       modal(`<h3>${esc(f.note || f.display_name)}</h3><img src="${esc(url)}" style="width:100%;border-radius:8px"><div class="row" style="margin-top:8px"><a class="btn s" href="${esc(url)}" download="${esc(f.display_name)}">הורדה</a></div>`);
@@ -146,6 +169,7 @@
     [/^#\/p\/([^/]+)(?:\/(\w+))?$/, staff((...a) => viewProject(...a))],
     [/^#\/report\/([^/]+)(?:\/([^/]+))?$/, staff((...a) => viewReport(...a))],
     [/^#\/qr\/([^/]+)$/, staff((...a) => viewQR(...a))],
+    [/^#\/form\/([^/]+)\/([^/]+)$/, staff((...a) => viewFormPrint(...a))],
     [/^#\/admin(?:\/(\w+))?$/, staff((...a) => viewAdmin(...a))],
   ];
   function go(h) { if (location.hash === h) route(); else location.hash = h; }
@@ -452,6 +476,16 @@
           ${s.work_total && s.status === 'in_progress' ? `<div class="sm">בוצעו ${s.work_done} מתוך ${s.work_total} משימות עבודה</div><div class="mini"><i style="width:${Math.round(s.work_done / s.work_total * 100)}%"></i></div>` : ''}
           ${s.client_note ? `<div class="sm">${esc(s.client_note)}</div>` : ''}</div></div>`; }).join('')}
       </div></div>
+      ${(d.plans || []).length ? `<div class="card"><h2>📐 תוכניות ${(d.plans || []).some((x) => x.status === 'sent') ? '<span class="pill warn">ממתינות לאישורכם</span>' : ''}</h2>
+        ${d.plans.filter((x) => x.status !== 'superseded').sort((a, b) => (a.status === 'sent' ? -1 : 0) - (b.status === 'sent' ? -1 : 0)).map((x) => `<div class="plan ${x.status}">
+          <div class="row"><b>${esc(PLAN_T[x.plan_type] || x.plan_type)}</b><span class="pill">מהדורה ${esc(x.rev)}</span>${pill(PLS[x.status])}<span class="sp"></span><button class="btn s" data-pf="${esc(x.file_id)}" data-pn="${esc(x.display_name)}">📄 פתיחה</button></div>
+          ${x.note ? `<div class="sm">${esc(x.note)}</div>` : ''}
+          ${x.status === 'production' ? `<div class="xs mut">אושר ע"י ${esc(x.approved_by || '')} · ${fmtD(x.approved_at)}</div>` : ''}
+          ${x.status === 'rejected' ? `<div class="sm" style="color:var(--bad)">ההערות שלכם: ${esc(x.client_note || '')} — יאגו מעדכנים מהדורה חדשה</div>` : ''}
+          ${x.status === 'sent' ? `<div class="row" style="margin-top:8px"><button class="btn a s" data-pa="${esc(x.id)}">✓ אישור בחתימה</button><button class="btn s" data-pr="${esc(x.id)}">↩ הערות / החזרה</button></div>` : ''}
+        </div>`).join('')}</div>` : ''}
+      ${(d.forms || []).length ? `<div class="card"><h2>📋 טפסים לאישור</h2>${d.forms.map((f) => `<div class="frow"><span class="nm"><b>${esc(f.template_name)}</b><br><span class="xs mut">${fmtD(f.created_at)} · ${esc(f.signer_name || '')}</span></span>
+          ${f.client_signer ? `<span class="pill ok">✓ אושר ע"י ${esc(f.client_signer)}</span>` : '<span class="pill warn">ממתין לאישורכם</span>'}<button class="btn s ${f.client_signer ? '' : 'a'}" data-fv="${esc(f.id)}">${f.client_signer ? 'צפייה' : 'צפייה ואישור'}</button></div>`).join('')}</div>` : ''}
       ${d.changes.length ? `<div class="card"><h2>🔁 שינויים בפרויקט</h2>${d.changes.map((c) => `<div class="frow"><span class="nm"><b>${esc(c.title)}</b><br><span class="sm">${esc(c.description || '')}</span></span>${pill(IST[c.status])}<span class="xs mut">${fmtD(c.created_at)}</span></div>`).join('')}</div>` : ''}
       <div class="card"><h2>🔍 דוח בדיקת הלוח</h2>
         ${t ? `<div class="row"><span>תוצאה:</span>${pill(CONCL[t.conclusion] || ['—', ''])}<span class="sm mut">נבדק ב-${fmtD(t.test_date)} ע"י ${esc(t.tester_name || '')}</span></div>
@@ -472,6 +506,32 @@
         <div class="frow"><span class="nm"><b>קבלת הלוח (אספקה)</b></span>${signed('delivery') ? `<span class="pill ok">נחתם ע"י ${esc(signed('delivery').signer_name)} · ${fmtD(signed('delivery').signed_at)}</span>` : (p.current_stage >= 8 || p.status === 'shipped' ? '<button class="btn s a" data-sign="delivery">חתימה</button>' : '<span class="sm mut">זמין כשהלוח מוכן לשליחה</span>')}</div>
       </div>
       <p class="sm mut" style="text-align:center">${esc(C.COMPANY.name)} · ח.פ ${esc(C.COMPANY.hp)}${C.COMPANY.phone ? ' · ' + esc(C.COMPANY.phone) : ''}</p>`;
+    app.querySelectorAll('[data-pf]').forEach((b) => (b.onclick = async () => {
+      b.disabled = true; try { const u = await API.clientFileUrl(cred, b.dataset.pf); openFile(u, { display_name: b.dataset.pn, mime: 'application/pdf' }); } catch (e) { toast(e.message, true); } finally { b.disabled = false; }
+    }));
+    app.querySelectorAll('[data-pa]').forEach((b) => (b.onclick = async () => {
+      const pl = d.plans.find((x) => x.id === b.dataset.pa);
+      const r = await sigModal(`אישור ${PLAN_T[pl.plan_type]} — מהדורה ${pl.rev}`, p.client_name); if (!r) return;
+      await guarded(() => API.clientPlanDecision(cred, pl.id, 'approve', r.name, r.img, ''), 'התוכנית אושרה ✓ ועוברת לייצור'); clientPortal(cred);
+    }));
+    app.querySelectorAll('[data-pr]').forEach((b) => (b.onclick = () => {
+      const pl = d.plans.find((x) => x.id === b.dataset.pr);
+      modal(`<h2>↩ הערות ל${esc(PLAN_T[pl.plan_type])} — מהדורה ${esc(pl.rev)}</h2><label class="f"><span>שם</span><input type="text" id="rn" value="${esc(p.client_name || '')}"></label>
+        <label class="f"><span>מה צריך לתקן?</span><textarea id="rt" rows="5" placeholder="פרטו את השינויים הנדרשים"></textarea></label><button class="btn p" id="rok">שליחה ליאגו</button>`, (el, close) => {
+        el.querySelector('#rok').onclick = async () => {
+          const note = el.querySelector('#rt').value.trim(); if (!note) return toast('נא לפרט את ההערות', true);
+          await guarded(() => API.clientPlanDecision(cred, pl.id, 'reject', el.querySelector('#rn').value.trim(), '', note), 'ההערות נשלחו למתכנן'); close(); clientPortal(cred);
+        };
+      });
+    }));
+    app.querySelectorAll('[data-fv]').forEach((b) => (b.onclick = () => {
+      const f = d.forms.find((x) => x.id === b.dataset.fv);
+      modal(`<h2>${esc(f.template_name)}</h2><div class="formro">${renderFormRO(f.fields, f.data)}</div>
+        <div class="hr"></div>${f.client_signer ? `<p class="pill ok">✓ אושר ע"י ${esc(f.client_signer)} · ${fmtD(f.client_signed_at)}</p>` : '<button class="btn a big" id="fs">✍️ אני מאשר/ת את הנתונים — חתימה</button>'}`, (el, close) => {
+        const fs = el.querySelector('#fs');
+        if (fs) fs.onclick = async () => { const r = await sigModal('אישור ' + f.template_name, p.client_name); if (!r) return; await guarded(() => API.clientSignForm(cred, f.id, r.name, r.img), 'הטופס אושר ✓'); close(); clientPortal(cred); };
+      });
+    }));
     app.querySelectorAll('[data-cf]').forEach((b) => (b.onclick = async () => {
       const f = d.files.find((x) => x.id === b.dataset.cf); b.disabled = true;
       try { const u = f.url || await API.clientFileUrl(cred, f.id); openFile(u, f); } catch (e) { toast(e.message, true); } finally { b.disabled = false; }
@@ -497,9 +557,9 @@
   }
 
   // ---- המשך: מסכי פרויקט, בדיקה, דוחות, ניהול (חלק 2) ----
-  window.__Y = { C, API, S, app, STAGES, ROLES, MANAGERS, ST, KIND, IST, PRI, RST, SEV, CONCL, PST, FOLDERS, folderName, esc, fmtD, fmtDT, fmtSize, pill, nowISO, today, baseURL, clientURL, debounce, num, isMgr, isAdmin, canStage, canTest, pname, toast, guarded, modal, confirmBox, mountSig, sigModal, qrSVG, openFile, shell, route, go, pipe, installCard, isStandalone };
-  let viewProject, viewNew, viewReport, viewQR, viewAdmin, reportHTML;
-  window.__Y.register = (o) => ({ viewProject, viewNew, viewReport, viewQR, viewAdmin, reportHTML } = o);
+  window.__Y = { C, API, S, app, STAGES, ROLES, MANAGERS, ST, KIND, IST, PRI, RST, SEV, CONCL, PST, FOLDERS, folderName, esc, fmtD, fmtDT, fmtSize, pill, nowISO, today, baseURL, clientURL, debounce, num, isMgr, isAdmin, canStage, canTest, pname, toast, guarded, modal, confirmBox, mountSig, sigModal, qrSVG, openFile, shell, route, go, pipe, installCard, isStandalone, renderFormRO, PLAN_TYPES, PLAN_T, PLS };
+  let viewProject, viewNew, viewReport, viewQR, viewAdmin, reportHTML, viewFormPrint;
+  window.__Y.register = (o) => ({ viewProject, viewNew, viewReport, viewQR, viewAdmin, reportHTML, viewFormPrint } = o);
 
   // ---------- אתחול ----------
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.deferredInstall = e; });
